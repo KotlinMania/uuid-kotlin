@@ -3,6 +3,9 @@
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.num.rotateLeft
+import io.github.kotlinmania.rustlang.core.num.wrappingAdd
+
 internal object Sha1 {
     fun hash(ns: ByteArray, src: ByteArray): ByteArray {
         val totalLen = ns.size + src.size
@@ -40,7 +43,7 @@ internal object Sha1 {
             }
 
             for (i in 16 until 80) {
-                w[i] = (w[i - 3] xor w[i - 8] xor w[i - 14] xor w[i - 16]).rotateLeft(1)
+                w[i] = (w[i - 3] xor w[i - 8] xor w[i - 14] xor w[i - 16]).rotateLeft(1u)
             }
 
             var a = h0
@@ -71,19 +74,25 @@ internal object Sha1 {
                     }
                 }
 
-                val temp = a.rotateLeft(5) + f + e + k + w[i]
+                val temp =
+                    a
+                        .rotateLeft(5u)
+                        .wrappingAdd(f)
+                        .wrappingAdd(e)
+                        .wrappingAdd(k)
+                        .wrappingAdd(w[i])
                 e = d
                 d = c
-                c = b.rotateLeft(30)
+                c = b.rotateLeft(30u)
                 b = a
                 a = temp
             }
 
-            h0 += a
-            h1 += b
-            h2 += c
-            h3 += d
-            h4 += e
+            h0 = h0.wrappingAdd(a)
+            h1 = h1.wrappingAdd(b)
+            h2 = h2.wrappingAdd(c)
+            h3 = h3.wrappingAdd(d)
+            h4 = h4.wrappingAdd(e)
         }
 
         val result = ByteArray(16)

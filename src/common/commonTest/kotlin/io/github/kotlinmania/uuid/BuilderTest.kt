@@ -1,6 +1,8 @@
 // port-lint: tests builder.rs
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.result.Result
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -196,7 +198,7 @@ class BuilderTest {
     @Test
     fun testFromU128ValueAndLeRoundtrip() {
         val value =
-            io.github.kotlinmania.rustlang.core.U128(
+            U128(
                 0xa1a2a3a4b1b2c1c2uL,
                 0xd1d2d3d4d5d6d7d8uL,
             )
@@ -207,5 +209,11 @@ class BuilderTest {
         val leValue = uuid.toU128LeValue()
         assertEquals(uuid, Builder.fromU128Le(leValue).intoUuid())
         assertEquals("Builder(a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8)", Builder(uuid).debugString())
+
+        val okSlice: Result<Builder, Error> = Builder.fromSliceRust(uuid.asBytes())
+        assertTrue(okSlice.isOk())
+        assertTrue(okSlice.unwrap().eq(Builder(uuid).clone()))
+        assertEquals(uuid, Builder.fromSliceLeRust(uuid.toBytesLe()).unwrap().intoUuid())
+        assertTrue(Builder.fromSliceRust(byteArrayOf(1, 2)).isErr())
     }
 }

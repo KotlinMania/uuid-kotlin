@@ -3,7 +3,14 @@
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.borrow.Borrow
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.Ord
+import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.default.Default
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
 import io.github.kotlinmania.serde.SerdeResult
 import io.github.kotlinmania.serdecore.de.Deserialize
 import io.github.kotlinmania.serdecore.de.Deserializer
@@ -11,6 +18,7 @@ import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
 import io.github.kotlinmania.uuid.external.UuidReadableVisitor
 import kotlin.native.HiddenFromObjC
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
  * Format a [Uuid] as a hyphenated string, like
@@ -19,8 +27,13 @@ import kotlin.native.HiddenFromObjC
 public class Hyphenated internal constructor(
     private val uuid: Uuid,
 ) : Comparable<Hyphenated>,
+    Clone<Hyphenated>,
+    AsRef<Uuid>,
+    Borrow<Uuid>,
+    Ord<Hyphenated>,
+    RefUnwindSafe,
     Serialize {
-    public fun clone(): Hyphenated = Hyphenated(uuid.clone())
+    override fun clone(): Hyphenated = Hyphenated(uuid.clone())
 
     public fun encodeLower(buffer: ByteArray): String = encodeHyphenated(uuid.rawBytes(), buffer, upper = false)
 
@@ -28,7 +41,9 @@ public class Hyphenated internal constructor(
 
     public fun asUuid(): Uuid = uuid
 
-    public fun asRef(): Uuid = uuid
+    override fun asRef(): Uuid = uuid
+
+    override fun borrow(): Uuid = uuid
 
     public fun intoUuid(): Uuid = uuid
 
@@ -45,6 +60,27 @@ public class Hyphenated internal constructor(
 
     override fun compareTo(other: Hyphenated): Int = uuid.compareTo(other.uuid)
 
+    override fun eq(other: Hyphenated): Boolean = uuid.eq(other.uuid)
+
+    override fun cmp(other: Hyphenated): Ordering = uuid.cmp(other.uuid)
+
+    override fun partialCmp(other: Hyphenated): Ordering = cmp(other)
+
+    override fun max(other: Hyphenated): Hyphenated =
+        if (cmp(other) == Ordering.Greater) this else other
+
+    override fun min(other: Hyphenated): Hyphenated =
+        if (cmp(other) == Ordering.Greater) other else this
+
+    override fun clamp(min: Hyphenated, max: Hyphenated): Hyphenated {
+        require(min <= max) { "min must be less than or equal to max" }
+        return when {
+            this < min -> min
+            this > max -> max
+            else -> this
+        }
+    }
+
     override fun equals(other: Any?): Boolean = other is Hyphenated && uuid == other.uuid
 
     override fun hashCode(): Int = uuid.hashCode()
@@ -54,13 +90,15 @@ public class Hyphenated internal constructor(
     override fun <Ok> serialize(serializer: Serializer<Ok>): SerdeResult<Ok> =
         serializer.serializeStr(encodeLower(ByteArray(LENGTH)))
 
-    public companion object : Deserialize<Hyphenated> {
+    public companion object :
+        Deserialize<Hyphenated>,
+        Default<Hyphenated> {
         /**
          * The length of a hyphenated UUID string.
          */
         public const val LENGTH: Int = 36
 
-        public fun default(): Hyphenated = Hyphenated(Uuid.nil())
+        override fun default(): Hyphenated = Hyphenated(Uuid.nil())
 
         /**
          * Creates a [Hyphenated] formatter from a [Uuid].
@@ -84,14 +122,26 @@ public class Hyphenated internal constructor(
         public fun fromStr(input: String): Result<Hyphenated> = parse(input)
 
         /**
+         * Parses a hyphenated UUID formatter from a string, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromStrRust(input: String): RustResult<Hyphenated, Error> = parseRust(input)
+
+        /**
          * Parses a hyphenated UUID formatter.
          */
         @HiddenFromObjC
         public fun parse(input: String): Result<Hyphenated> =
-            parseHyphenated(input.encodeToByteArray()).fold(
-                onSuccess = { Result.success(Hyphenated(Uuid.fromBytes(it))) },
-                onFailure = { failure -> Result.failure(if (failure is InvalidUuid) failure.intoErr() else failure) },
-            )
+            parseRust(input).toKotlinResult()
+
+        /**
+         * Parses a hyphenated UUID formatter, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun parseRust(input: String): RustResult<Hyphenated, Error> =
+            parseHyphenatedRust(input.encodeToByteArray())
+                .map { Hyphenated(Uuid.fromBytes(it)) }
+                .mapErr(InvalidUuid::intoErr)
 
         override fun <D : Deserializer> deserialize(deserializer: D): SerdeResult<Hyphenated> =
             deserializer.deserializeStr(
@@ -112,8 +162,13 @@ public class Hyphenated internal constructor(
 public class Simple internal constructor(
     private val uuid: Uuid,
 ) : Comparable<Simple>,
+    Clone<Simple>,
+    AsRef<Uuid>,
+    Borrow<Uuid>,
+    Ord<Simple>,
+    RefUnwindSafe,
     Serialize {
-    public fun clone(): Simple = Simple(uuid.clone())
+    override fun clone(): Simple = Simple(uuid.clone())
 
     public fun encodeLower(buffer: ByteArray): String = encodeSimple(uuid.rawBytes(), buffer, upper = false)
 
@@ -121,7 +176,9 @@ public class Simple internal constructor(
 
     public fun asUuid(): Uuid = uuid
 
-    public fun asRef(): Uuid = uuid
+    override fun asRef(): Uuid = uuid
+
+    override fun borrow(): Uuid = uuid
 
     public fun intoUuid(): Uuid = uuid
 
@@ -138,6 +195,27 @@ public class Simple internal constructor(
 
     override fun compareTo(other: Simple): Int = uuid.compareTo(other.uuid)
 
+    override fun eq(other: Simple): Boolean = uuid.eq(other.uuid)
+
+    override fun cmp(other: Simple): Ordering = uuid.cmp(other.uuid)
+
+    override fun partialCmp(other: Simple): Ordering = cmp(other)
+
+    override fun max(other: Simple): Simple =
+        if (cmp(other) == Ordering.Greater) this else other
+
+    override fun min(other: Simple): Simple =
+        if (cmp(other) == Ordering.Greater) other else this
+
+    override fun clamp(min: Simple, max: Simple): Simple {
+        require(min <= max) { "min must be less than or equal to max" }
+        return when {
+            this < min -> min
+            this > max -> max
+            else -> this
+        }
+    }
+
     override fun equals(other: Any?): Boolean = other is Simple && uuid == other.uuid
 
     override fun hashCode(): Int = uuid.hashCode()
@@ -147,13 +225,15 @@ public class Simple internal constructor(
     override fun <Ok> serialize(serializer: Serializer<Ok>): SerdeResult<Ok> =
         serializer.serializeStr(encodeLower(ByteArray(LENGTH)))
 
-    public companion object : Deserialize<Simple> {
+    public companion object :
+        Deserialize<Simple>,
+        Default<Simple> {
         /**
          * The length of a simple UUID string.
          */
         public const val LENGTH: Int = 32
 
-        public fun default(): Simple = Simple(Uuid.nil())
+        override fun default(): Simple = Simple(Uuid.nil())
 
         /**
          * Creates a [Simple] formatter from a [Uuid].
@@ -177,14 +257,26 @@ public class Simple internal constructor(
         public fun fromStr(input: String): Result<Simple> = parse(input)
 
         /**
+         * Parses a simple UUID formatter from a string, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromStrRust(input: String): RustResult<Simple, Error> = parseRust(input)
+
+        /**
          * Parses a simple UUID formatter.
          */
         @HiddenFromObjC
         public fun parse(input: String): Result<Simple> =
-            parseSimple(input.encodeToByteArray()).fold(
-                onSuccess = { Result.success(Simple(Uuid.fromBytes(it))) },
-                onFailure = { failure -> Result.failure(if (failure is InvalidUuid) failure.intoErr() else failure) },
-            )
+            parseRust(input).toKotlinResult()
+
+        /**
+         * Parses a simple UUID formatter, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun parseRust(input: String): RustResult<Simple, Error> =
+            parseSimpleRust(input.encodeToByteArray())
+                .map { Simple(Uuid.fromBytes(it)) }
+                .mapErr(InvalidUuid::intoErr)
 
         override fun <D : Deserializer> deserialize(deserializer: D): SerdeResult<Simple> =
             deserializer.deserializeStr(
@@ -205,8 +297,13 @@ public class Simple internal constructor(
 public class Urn internal constructor(
     private val uuid: Uuid,
 ) : Comparable<Urn>,
+    Clone<Urn>,
+    AsRef<Uuid>,
+    Borrow<Uuid>,
+    Ord<Urn>,
+    RefUnwindSafe,
     Serialize {
-    public fun clone(): Urn = Urn(uuid.clone())
+    override fun clone(): Urn = Urn(uuid.clone())
 
     public fun encodeLower(buffer: ByteArray): String = encodeUrn(uuid.rawBytes(), buffer, upper = false)
 
@@ -214,7 +311,9 @@ public class Urn internal constructor(
 
     public fun asUuid(): Uuid = uuid
 
-    public fun asRef(): Uuid = uuid
+    override fun asRef(): Uuid = uuid
+
+    override fun borrow(): Uuid = uuid
 
     public fun intoUuid(): Uuid = uuid
 
@@ -231,6 +330,27 @@ public class Urn internal constructor(
 
     override fun compareTo(other: Urn): Int = uuid.compareTo(other.uuid)
 
+    override fun eq(other: Urn): Boolean = uuid.eq(other.uuid)
+
+    override fun cmp(other: Urn): Ordering = uuid.cmp(other.uuid)
+
+    override fun partialCmp(other: Urn): Ordering = cmp(other)
+
+    override fun max(other: Urn): Urn =
+        if (cmp(other) == Ordering.Greater) this else other
+
+    override fun min(other: Urn): Urn =
+        if (cmp(other) == Ordering.Greater) other else this
+
+    override fun clamp(min: Urn, max: Urn): Urn {
+        require(min <= max) { "min must be less than or equal to max" }
+        return when {
+            this < min -> min
+            this > max -> max
+            else -> this
+        }
+    }
+
     override fun equals(other: Any?): Boolean = other is Urn && uuid == other.uuid
 
     override fun hashCode(): Int = uuid.hashCode()
@@ -240,13 +360,15 @@ public class Urn internal constructor(
     override fun <Ok> serialize(serializer: Serializer<Ok>): SerdeResult<Ok> =
         serializer.serializeStr(encodeLower(ByteArray(LENGTH)))
 
-    public companion object : Deserialize<Urn> {
+    public companion object :
+        Deserialize<Urn>,
+        Default<Urn> {
         /**
          * The length of a URN UUID string.
          */
         public const val LENGTH: Int = 45
 
-        public fun default(): Urn = Urn(Uuid.nil())
+        override fun default(): Urn = Urn(Uuid.nil())
 
         /**
          * Creates a [Urn] formatter from a [Uuid].
@@ -270,14 +392,26 @@ public class Urn internal constructor(
         public fun fromStr(input: String): Result<Urn> = parse(input)
 
         /**
+         * Parses a URN UUID formatter from a string, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromStrRust(input: String): RustResult<Urn, Error> = parseRust(input)
+
+        /**
          * Parses a URN UUID formatter.
          */
         @HiddenFromObjC
         public fun parse(input: String): Result<Urn> =
-            parseUrn(input.encodeToByteArray()).fold(
-                onSuccess = { Result.success(Urn(Uuid.fromBytes(it))) },
-                onFailure = { failure -> Result.failure(if (failure is InvalidUuid) failure.intoErr() else failure) },
-            )
+            parseRust(input).toKotlinResult()
+
+        /**
+         * Parses a URN UUID formatter, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun parseRust(input: String): RustResult<Urn, Error> =
+            parseUrnRust(input.encodeToByteArray())
+                .map { Urn(Uuid.fromBytes(it)) }
+                .mapErr(InvalidUuid::intoErr)
 
         override fun <D : Deserializer> deserialize(deserializer: D): SerdeResult<Urn> =
             deserializer.deserializeStr(
@@ -298,8 +432,13 @@ public class Urn internal constructor(
 public class Braced internal constructor(
     private val uuid: Uuid,
 ) : Comparable<Braced>,
+    Clone<Braced>,
+    AsRef<Uuid>,
+    Borrow<Uuid>,
+    Ord<Braced>,
+    RefUnwindSafe,
     Serialize {
-    public fun clone(): Braced = Braced(uuid.clone())
+    override fun clone(): Braced = Braced(uuid.clone())
 
     public fun encodeLower(buffer: ByteArray): String = encodeBraced(uuid.rawBytes(), buffer, upper = false)
 
@@ -307,7 +446,9 @@ public class Braced internal constructor(
 
     public fun asUuid(): Uuid = uuid
 
-    public fun asRef(): Uuid = uuid
+    override fun asRef(): Uuid = uuid
+
+    override fun borrow(): Uuid = uuid
 
     public fun intoUuid(): Uuid = uuid
 
@@ -324,6 +465,27 @@ public class Braced internal constructor(
 
     override fun compareTo(other: Braced): Int = uuid.compareTo(other.uuid)
 
+    override fun eq(other: Braced): Boolean = uuid.eq(other.uuid)
+
+    override fun cmp(other: Braced): Ordering = uuid.cmp(other.uuid)
+
+    override fun partialCmp(other: Braced): Ordering = cmp(other)
+
+    override fun max(other: Braced): Braced =
+        if (cmp(other) == Ordering.Greater) this else other
+
+    override fun min(other: Braced): Braced =
+        if (cmp(other) == Ordering.Greater) other else this
+
+    override fun clamp(min: Braced, max: Braced): Braced {
+        require(min <= max) { "min must be less than or equal to max" }
+        return when {
+            this < min -> min
+            this > max -> max
+            else -> this
+        }
+    }
+
     override fun equals(other: Any?): Boolean = other is Braced && uuid == other.uuid
 
     override fun hashCode(): Int = uuid.hashCode()
@@ -333,13 +495,15 @@ public class Braced internal constructor(
     override fun <Ok> serialize(serializer: Serializer<Ok>): SerdeResult<Ok> =
         serializer.serializeStr(encodeLower(ByteArray(LENGTH)))
 
-    public companion object : Deserialize<Braced> {
+    public companion object :
+        Deserialize<Braced>,
+        Default<Braced> {
         /**
          * The length of a braced UUID string.
          */
         public const val LENGTH: Int = 38
 
-        public fun default(): Braced = Braced(Uuid.nil())
+        override fun default(): Braced = Braced(Uuid.nil())
 
         /**
          * Creates a [Braced] formatter from a [Uuid].
@@ -363,14 +527,26 @@ public class Braced internal constructor(
         public fun fromStr(input: String): Result<Braced> = parse(input)
 
         /**
+         * Parses a braced UUID formatter from a string, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromStrRust(input: String): RustResult<Braced, Error> = parseRust(input)
+
+        /**
          * Parses a braced UUID formatter.
          */
         @HiddenFromObjC
         public fun parse(input: String): Result<Braced> =
-            parseBraced(input.encodeToByteArray()).fold(
-                onSuccess = { Result.success(Braced(Uuid.fromBytes(it))) },
-                onFailure = { failure -> Result.failure(if (failure is InvalidUuid) failure.intoErr() else failure) },
-            )
+            parseRust(input).toKotlinResult()
+
+        /**
+         * Parses a braced UUID formatter, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun parseRust(input: String): RustResult<Braced, Error> =
+            parseBracedRust(input.encodeToByteArray())
+                .map { Braced(Uuid.fromBytes(it)) }
+                .mapErr(InvalidUuid::intoErr)
 
         override fun <D : Deserializer> deserialize(deserializer: D): SerdeResult<Braced> =
             deserializer.deserializeStr(

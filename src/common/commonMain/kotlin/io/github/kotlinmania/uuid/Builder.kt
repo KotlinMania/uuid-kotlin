@@ -4,16 +4,24 @@
 package io.github.kotlinmania.uuid
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.PartialEq
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
 import kotlin.native.HiddenFromObjC
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
  * A builder for creating a [Uuid].
  */
 public class Builder(
     private var uuid: Uuid,
-) {
-    public fun clone(): Builder = Builder(uuid.clone())
+) : Clone<Builder>,
+    PartialEq<Builder>,
+    RefUnwindSafe {
+    override fun clone(): Builder = Builder(uuid.clone())
+
+    override fun eq(other: Builder): Boolean = uuid.eq(other.uuid)
 
     /**
      * Specifies the variant of the UUID.
@@ -149,7 +157,14 @@ public class Builder(
          */
         @HiddenFromObjC
         public fun fromSlice(b: ByteArray): Result<Builder> =
-            Uuid.fromSlice(b).map { Builder(it) }
+            fromSliceRust(b).toKotlinResult()
+
+        /**
+         * Creates a `Builder` using the supplied byte slice, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromSliceRust(b: ByteArray): RustResult<Builder, Error> =
+            Uuid.fromSliceRust(b).map { Builder(it) }
 
         /**
          * Creates a `Builder` using the supplied byte slice, returning null if length is not 16.
@@ -161,11 +176,14 @@ public class Builder(
          */
         @HiddenFromObjC
         public fun fromSliceLe(b: ByteArray): Result<Builder> =
-            if (b.size == 16) {
-                Result.success(fromBytesLe(b))
-            } else {
-                Result.failure(Error(ErrorKind.ParseByteLength(b.size)))
-            }
+            fromSliceLeRust(b).toKotlinResult()
+
+        /**
+         * Creates a `Builder` using the supplied bytes in little endian order, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromSliceLeRust(b: ByteArray): RustResult<Builder, Error> =
+            Uuid.fromSliceLeRust(b).map { Builder(it) }
 
         /**
          * Creates a `Builder` using the supplied little-endian byte slice, returning null if length is not 16.

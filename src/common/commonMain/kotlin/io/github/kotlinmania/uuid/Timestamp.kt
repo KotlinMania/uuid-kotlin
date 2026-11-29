@@ -8,17 +8,24 @@
 package io.github.kotlinmania.uuid
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.PartialEq
+import io.github.kotlinmania.rustlang.core.cmp.max
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingMul
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingMul
+import io.github.kotlinmania.rustlang.core.num.wrappingPow
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.AssertUnwindSafe
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
 import io.github.kotlinmania.rustlang.std.time.SystemTime
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.native.HiddenFromObjC
 import kotlin.time.Clock
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 import io.github.kotlinmania.rustlang.core.time.Duration as RustDuration
 
 /**
@@ -50,7 +57,9 @@ public class Timestamp private constructor(
     internal val subsecNanos: UInt,
     internal val counter128: U128,
     internal val usableCounterBits: UByte,
-) {
+) : Clone<Timestamp>,
+    PartialEq<Timestamp>,
+    RefUnwindSafe {
     internal constructor(
         seconds: ULong,
         subsecNanos: UInt,
@@ -61,8 +70,10 @@ public class Timestamp private constructor(
     internal val counter: ULong
         get() = counter128.low
 
-    public fun clone(): Timestamp =
+    override fun clone(): Timestamp =
         Timestamp(seconds, subsecNanos, counter128, usableCounterBits)
+
+    override fun eq(other: Timestamp): Boolean = this == other
 
     /**
      * Get the value of the timestamp as the number of 100 nanosecond ticks since 00:00:00.00,
@@ -266,20 +277,24 @@ public class Timestamp private constructor(
          * Fails if the system time is earlier than the Unix epoch.
          */
         @HiddenFromObjC
-        public fun tryFrom(st: SystemTime): Result<Timestamp> {
-            val dur =
-                st.durationSince(SystemTime.UNIX_EPOCH).ok()
-                    ?: return Result.failure(
-                        Error(
-                            ErrorKind.InvalidSystemTime(
-                                "unable to convert the system tie into a Unix timestamp",
-                            ),
+        public fun tryFrom(st: SystemTime): Result<Timestamp> =
+            tryFromRust(st).toKotlinResult()
+
+        /**
+         * Attempts to convert a standard library [SystemTime] into a [Timestamp], returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun tryFromRust(st: SystemTime): RustResult<Timestamp, Error> =
+            st
+                .durationSince(SystemTime.UNIX_EPOCH)
+                .map { dur -> fromUnixTime(dur.asSecs(), dur.subsecNanos(), U128.ZERO, 0u) }
+                .mapErr {
+                    Error(
+                        ErrorKind.InvalidSystemTime(
+                            "unable to convert the system tie into a Unix timestamp",
                         ),
                     )
-            return Result.success(
-                fromUnixTime(dur.asSecs(), dur.subsecNanos(), U128.ZERO, 0u),
-            )
-        }
+                }
 
         internal fun unixToGregorianTicks(seconds: ULong, nanos: UInt): ULong =
             UUID_TICKS_BETWEEN_EPOCHS
@@ -583,9 +598,9 @@ public class ContextV7(
             val totalNs =
                 U128
                     .fromULong(seconds)
-                    .saturatingMul128(NANOS_PER_SEC_U128)
-                    .saturatingAdd128(U128.fromUInt(subsecNanos))
-                    .saturatingAdd128(byNs128)
+                    .saturatingMul(NANOS_PER_SEC_U128)
+                    .saturatingAdd(U128.fromUInt(subsecNanos))
+                    .saturatingAdd(byNs128)
             val newSecs = (totalNs / NANOS_PER_SEC_U128).toULong()
             val newNanos = (totalNs % NANOS_PER_SEC_U128).toUInt()
             return newSecs to newNanos
@@ -593,7 +608,7 @@ public class ContextV7(
 
         companion object {
             fun byMillis(millis: UInt): Adjust {
-                val ns128 = U128.fromUInt(millis).saturatingMul128(NANOS_PER_MILLI_U128)
+                val ns128 = U128.fromUInt(millis).saturatingMul(NANOS_PER_MILLI_U128)
                 return Adjust(ns128.toULong()).also { it.byNs128 = ns128 }
             }
         }
@@ -610,7 +625,7 @@ public class ContextV7(
             return if (incoming.lastSeed > this.lastSeed) {
                 incoming to true
             } else {
-                val maxNanos = maxOf(this.subsecNanos, subsecNanos)
+                val maxNanos = max(this.subsecNanos, subsecNanos)
                 ReseedingTimestamp(this.lastSeed, this.seconds, maxNanos) to false
             }
         }
@@ -649,9 +664,9 @@ public class ContextV7(
             fun none(): Precision = Precision(0, 0uL, 0uL, 0)
 
             fun withBits(bits: Int): Precision {
-                val mask = 0xFFFFFFFFFFFFFFFFuL shr (64 - USABLE_BITS + bits)
+                val mask = ULong.MAX_VALUE shr (64 - USABLE_BITS + bits)
                 val shift = USABLE_BITS - bits
-                val factor = (999_999uL / (1uL shl bits)) + 1uL
+                val factor = (999_999uL / 2uL.wrappingPow(bits.toUInt())) + 1uL
                 return Precision(bits, factor, mask, shift)
             }
         }
@@ -674,11 +689,29 @@ public class ContextV7(
     }
 }
 
-private fun U128.saturatingAdd128(rhs: U128): U128 =
-    if (this > U128.MAX - rhs) U128.MAX else this + rhs
+/**
+ * Generates the next sequence value from an [AssertUnwindSafe]-wrapped [ClockSequence].
+ */
+@HiddenFromObjC
+public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.generateSequence(
+    seconds: ULong,
+    subsecNanos: UInt,
+): T = value.generateSequence(seconds, subsecNanos)
 
-private fun U128.saturatingMul128(rhs: U128): U128 =
-    if (rhs != U128.ZERO && this > U128.MAX / rhs) U128.MAX else this * rhs
+/**
+ * Generates the next timestamp sequence from an [AssertUnwindSafe]-wrapped [ClockSequence].
+ */
+@HiddenFromObjC
+public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.generateTimestampSequence(
+    seconds: ULong,
+    subsecNanos: UInt,
+): TimestampSequenceResult<T> = value.generateTimestampSequence(seconds, subsecNanos)
+
+/**
+ * Returns the usable counter bits of an [AssertUnwindSafe]-wrapped [ClockSequence].
+ */
+@HiddenFromObjC
+public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.usableBits(): Int = value.usableBits()
 
 /**
  * A wrapper for a context that uses thread-local or shared storage.

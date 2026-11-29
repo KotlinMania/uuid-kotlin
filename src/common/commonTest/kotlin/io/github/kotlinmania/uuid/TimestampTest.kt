@@ -2,6 +2,7 @@
 package io.github.kotlinmania.uuid
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.AssertUnwindSafe
 import io.github.kotlinmania.rustlang.core.time.Duration
 import io.github.kotlinmania.rustlang.std.time.SystemTime
 import kotlin.test.Test
@@ -201,5 +202,12 @@ class TimestampTest {
         val ts = Timestamp.fromUnixTime(42uL, 99u, counter128, 128u)
         assertEquals(counter128 to 128u.toUByte(), ts.counter128())
         assertTrue(ts.debugString().startsWith("Timestamp { seconds: 42, subsec_nanos: 99, counter: "))
+        assertTrue(ts.eq(ts.clone()))
+        assertEquals(knownTimestamp(), Timestamp.tryFromRust(knownSystemTime()).unwrap())
+
+        val unwindSafeCtx = AssertUnwindSafe(Context(7u))
+        assertEquals(14, unwindSafeCtx.usableBits())
+        assertEquals(7u.toUShort(), unwindSafeCtx.generateSequence(10uL, 0u))
+        assertEquals(8u.toUShort(), unwindSafeCtx.generateTimestampSequence(10uL, 0u).counter)
     }
 }

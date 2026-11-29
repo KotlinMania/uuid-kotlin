@@ -4,6 +4,8 @@
 package io.github.kotlinmania.uuid
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.num.overflowingShl
+import io.github.kotlinmania.rustlang.core.num.overflowingShr
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingMul
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
@@ -23,16 +25,17 @@ public fun Uuid.Companion.newV7(ts: Timestamp): Uuid {
 
     var counterAndRandom = Rng.u128Value()
     var (counter, counterBitsByte) = ts.counter128()
+    check(counterBitsByte <= 128u)
     var counterBits = counterBitsByte.toUInt()
 
     if (counterBits > 12u) {
-        val mask = U128.MAX shl (counterBits - 12u).toInt()
+        val mask = U128.MAX_VALUE shl (counterBits - 12u).toInt()
         counter = (counter and mask.inv()) or ((counter and mask) shl 2)
         counterBits += 2u
     }
 
-    counterAndRandom = counterAndRandom and (U128.MAX shr counterBits.toInt())
-    counterAndRandom = counterAndRandom or (counter shl 128u.saturatingSub(counterBits).toInt())
+    counterAndRandom = counterAndRandom and U128.MAX_VALUE.overflowingShr(counterBits).first
+    counterAndRandom = counterAndRandom or counter.overflowingShl(128u.saturatingSub(counterBits)).first
 
     val randomAndCounterBytes = counterAndRandom.toBeBytes().asByteArray().copyOfRange(0, 10)
     return Builder.fromUnixTimestampMillis(millis, randomAndCounterBytes).intoUuid()

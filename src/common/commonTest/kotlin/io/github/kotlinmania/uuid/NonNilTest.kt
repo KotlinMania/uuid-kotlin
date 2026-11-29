@@ -1,6 +1,7 @@
 // port-lint: tests non_nil.rs
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -197,5 +198,12 @@ class NonNilTest {
         assertEquals(uuid.asU128Value(), nonZero.get())
         val roundtrip = NonNilUuid.fromNonZeroU128(nonZero)
         assertEquals(nonNil, roundtrip)
+
+        val higher = NonNilUuid.tryFromRust(Uuid.MAX).unwrap()
+        assertEquals(Ordering.Less, nonNil.cmp(higher))
+        assertEquals(Ordering.Less, nonNil.partialCmpOrdering(Uuid.MAX))
+        assertEquals(Ordering.Greater, Uuid.MAX.partialCmpOrdering(nonNil))
+        assertTrue(uuid.eq(nonNil))
+        assertTrue(NonNilUuid.tryFromRust(Uuid.NIL).isErr())
     }
 }

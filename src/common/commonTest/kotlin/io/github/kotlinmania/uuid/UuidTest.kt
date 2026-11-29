@@ -1,6 +1,9 @@
 // port-lint: tests lib.rs
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.num.swapBytes
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -342,9 +345,9 @@ class UuidTest {
         val u = Uuid.fromFields(d1In, d2In, d3In, d4In)
         val out = u.toFieldsLe()
 
-        assertEquals(d1In, out.d1.reverseBytes())
-        assertEquals(d2In, out.d2.reverseBytes())
-        assertEquals(d3In, out.d3.reverseBytes())
+        assertEquals(d1In, out.d1.swapBytes())
+        assertEquals(d2In, out.d2.swapBytes())
+        assertEquals(d3In, out.d3.swapBytes())
         assertContentEquals(d4In, out.d4)
     }
 
@@ -416,8 +419,9 @@ class UuidTest {
         val u = Uuid.fromU128(vInHigh, vInLow)
         val (vOutHigh, vOutLow) = u.toU128Le()
 
-        assertEquals(vInHigh, vOutLow.reverseBytes())
-        assertEquals(vInLow, vOutHigh.reverseBytes())
+        assertEquals(vInHigh, vOutLow.swapBytes())
+        assertEquals(vInLow, vOutHigh.swapBytes())
+        assertEquals(u.asU128Value(), u.toU128LeValue().swapBytes())
     }
 
     @Test
@@ -588,29 +592,31 @@ class UuidTest {
         assertEquals(u, Uuid.fromBytesRef(u.asBytes()))
         assertNull(Uuid.fromSliceLeOrNull(byteArrayOf(1, 2, 3)))
     }
-}
 
-private fun ULong.reverseBytes(): ULong {
-    val b0 = (this and 0x00000000000000ffuL) shl 56
-    val b1 = (this and 0x000000000000ff00uL) shl 40
-    val b2 = (this and 0x0000000000ff0000uL) shl 24
-    val b3 = (this and 0x00000000ff000000uL) shl 8
-    val b4 = (this and 0x000000ff00000000uL) shr 8
-    val b5 = (this and 0x0000ff0000000000uL) shr 24
-    val b6 = (this and 0x00ff000000000000uL) shr 40
-    val b7 = (this and 0xff00000000000000uL) shr 56
-    return b0 or b1 or b2 or b3 or b4 or b5 or b6 or b7
-}
+    @Test
+    fun testRustOrdCloneDefaultAndRustResultApis() {
+        val low = Uuid.fromU128(U128(0x0102030405060708uL, 0x090a0b0c0d0e0f10uL))
+        val high = Uuid.fromU128(U128(0x1102030405060708uL, 0x090a0b0c0d0e0f10uL))
 
-private fun UInt.reverseBytes(): UInt =
-    ((this and 0x000000ffu) shl 24) or
-        ((this and 0x0000ff00u) shl 8) or
-        ((this and 0x00ff0000u) shr 8) or
-        ((this and 0xff000000u) shr 24)
+        assertEquals(Uuid.NIL, Uuid.default())
+        assertEquals(Ordering.Less, low.cmp(high))
+        assertEquals(Ordering.Greater, high.cmp(low))
+        assertEquals(Ordering.Equal, low.cmp(low.clone()))
+        assertEquals(high, low.max(high))
+        assertEquals(low, low.min(high))
+        assertEquals(low, Uuid.NIL.clamp(low, high))
+        assertEquals(high, Uuid.MAX.clamp(low, high))
+        assertContentEquals(low.asBytes(), low.asRef())
 
-private fun UShort.reverseBytes(): UShort {
-    val value = toUInt()
-    return (((value and 0x00ffu) shl 8) or ((value and 0xff00u) shr 8)).toUShort()
+        assertTrue(Uuid.parseStrRust(low.toString()).isOk())
+        assertTrue(Uuid.tryParseRust(low.simple().toString()).isOk())
+        assertTrue(Uuid.fromSliceRust(low.asBytes()).isOk())
+        assertTrue(Uuid.fromSliceLeRust(low.toBytesLe()).isOk())
+        assertTrue(Uuid.tryFromRust(byteArrayOf(1, 2)).isErr())
+
+        assertEquals(Ordering.Less, Variant.NCS.cmp(Variant.RFC4122))
+        assertEquals(Ordering.Less, Version.Random.cmp(Version.SortRand))
+    }
 }
 
 internal fun new(): Uuid =

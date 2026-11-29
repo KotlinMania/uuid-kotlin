@@ -1,12 +1,24 @@
 // port-lint: source error.rs
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
+@file:OptIn(
+    ExperimentalUnsignedTypes::class,
+    kotlin.experimental.ExperimentalObjCRefinement::class,
+)
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.char.fromU32
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.PartialEq
 import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
+import io.github.kotlinmania.rustlang.core.slice.len
+import io.github.kotlinmania.rustlang.core.str.converts.fromUtf8
+import io.github.kotlinmania.rustlang.core.str.converts.fromUtf8Unchecked
+import io.github.kotlinmania.rustlang.core.str.len
 import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.error.Error as StdError
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
  * A general error that can occur when working with UUIDs.
@@ -15,8 +27,13 @@ import io.github.kotlinmania.rustlang.core.error.Error as StdError
 public class Error internal constructor(
     internal val kind: ErrorKind,
 ) : Exception(),
-    StdError {
-    public fun clone(): Error = Error(kind)
+    StdError,
+    Clone<Error>,
+    PartialEq<Error>,
+    RefUnwindSafe {
+    override fun clone(): Error = Error(kind)
+
+    override fun eq(other: Error): Boolean = kind == other.kind
 
     override fun description(): String = fmt()
 
@@ -189,32 +206,52 @@ internal sealed class ErrorKind {
 @HiddenFromObjC
 public class InvalidUuid internal constructor(
     private val bytes: ByteArray,
-) : Exception() {
+) : Exception(),
+    Clone<InvalidUuid>,
+    PartialEq<InvalidUuid>,
+    RefUnwindSafe {
+    override fun clone(): InvalidUuid = InvalidUuid(bytes.copyOf())
+
+    override fun eq(other: InvalidUuid): Boolean = bytes.contentEquals(other.bytes)
+
+    override fun equals(other: Any?): Boolean = other is InvalidUuid && bytes.contentEquals(other.bytes)
+
+    override fun hashCode(): Int = bytes.contentHashCode()
+
     /**
      * Converts the lightweight error type into detailed diagnostics.
      */
     public fun intoErr(): Error {
-        val inputString = decodeValidUtf8OrNull(bytes) ?: return Error(ErrorKind.ParseInvalidUtf8)
+        val rawBytes = bytes.map { it.toUByte() }
+        val inputString =
+            when (val utf8Result = fromUtf8(rawBytes)) {
+                is RustResult.Ok -> utf8Result.okValue()
+                is RustResult.Err -> return Error(ErrorKind.ParseInvalidUtf8)
+            }
 
-        val (uuidString, offset, simple) =
+        val inputBytes = inputString.encodeToByteArray().map { it.toUByte() }
+        val (uuidBytes, offset, simple) =
             when {
-                inputString.length >= 2 && inputString.first() == '{' && inputString.last() == '}' ->
-                    Triple(inputString.substring(1, inputString.length - 1), 1, false)
+                inputBytes.len() >= 2 &&
+                    inputBytes[0] == OPEN_BRACE_UBYTE &&
+                    inputBytes[inputBytes.len() - 1] == CLOSE_BRACE_UBYTE ->
+                    Triple(inputBytes.subList(1, inputBytes.len() - 1), 1, false)
 
-                inputString.startsWith("urn:uuid:") ->
-                    Triple(inputString.substring("urn:uuid:".length), "urn:uuid:".length, false)
+                startsWithUrnPrefix(inputBytes) ->
+                    Triple(inputBytes.subList(URN_PREFIX_STR.len(), inputBytes.len()), URN_PREFIX_STR.len(), false)
 
-                else -> Triple(inputString, 0, true)
+                else -> Triple(inputBytes, 0, true)
             }
 
         var hyphenCount = 0
         val groupBounds = IntArray(4)
         var byteIndex = 0
+        val uuidString = fromUtf8Unchecked(uuidBytes)
 
         for (character in uuidString) {
             val byteWidth = character.toString().encodeToByteArray().size
             val byte = character.code
-            if (byte > ASCII_MAX) {
+            if (fromU32(byte.toUInt())?.isAscii() != true) {
                 return Error(
                     ErrorKind.ParseChar(
                         character = character,
@@ -226,7 +263,7 @@ public class InvalidUuid internal constructor(
                     groupBounds[hyphenCount] = byteIndex
                 }
                 hyphenCount += 1
-            } else if (!character.isAsciiHexDigit()) {
+            } else if (HEX_TABLE[byte].toInt() == INVALID_HEX_CODE) {
                 return Error(
                     ErrorKind.ParseChar(
                         character = character,
@@ -238,7 +275,7 @@ public class InvalidUuid internal constructor(
         }
 
         return if (hyphenCount == 0 && simple) {
-            Error(ErrorKind.ParseSimpleLength(len = inputString.length))
+            Error(ErrorKind.ParseSimpleLength(len = inputString.len()))
         } else if (hyphenCount != 4) {
             Error(ErrorKind.ParseGroupCount(count = hyphenCount + 1))
         } else {
@@ -258,7 +295,7 @@ public class InvalidUuid internal constructor(
             Error(
                 ErrorKind.ParseGroupLength(
                     group = 4,
-                    len = inputString.length - blockStarts[4],
+                    len = inputString.len() - blockStarts[4],
                     index = offset + blockStarts[4] + 1,
                 ),
             )
@@ -266,70 +303,16 @@ public class InvalidUuid internal constructor(
     }
 }
 
-private fun decodeValidUtf8OrNull(bytes: ByteArray): String? {
-    var i = 0
-    val n = bytes.size
-    while (i < n) {
-        val b0 = bytes[i].toInt() and 0xFF
-        when {
-            b0 <= 0x7F -> i += 1
-            b0 in 0xC2..0xDF -> {
-                if (i + 1 >= n || !isUtf8Continuation(bytes[i + 1])) return null
-                i += 2
-            }
-            b0 == 0xE0 -> {
-                if (i + 2 >= n) return null
-                val b1 = bytes[i + 1].toInt() and 0xFF
-                if (b1 !in 0xA0..0xBF || !isUtf8Continuation(bytes[i + 2])) return null
-                i += 3
-            }
-            b0 in 0xE1..0xEC || b0 in 0xEE..0xEF -> {
-                if (i + 2 >= n || !isUtf8Continuation(bytes[i + 1]) || !isUtf8Continuation(bytes[i + 2])) return null
-                i += 3
-            }
-            b0 == 0xED -> {
-                if (i + 2 >= n) return null
-                val b1 = bytes[i + 1].toInt() and 0xFF
-                if (b1 !in 0x80..0x9F || !isUtf8Continuation(bytes[i + 2])) return null
-                i += 3
-            }
-            b0 == 0xF0 -> {
-                if (i + 3 >= n) return null
-                val b1 = bytes[i + 1].toInt() and 0xFF
-                if (b1 !in 0x90..0xBF || !isUtf8Continuation(bytes[i + 2]) || !isUtf8Continuation(bytes[i + 3])) {
-                    return null
-                }
-                i += 4
-            }
-            b0 in 0xF1..0xF3 -> {
-                if (
-                    i + 3 >= n ||
-                    !isUtf8Continuation(bytes[i + 1]) ||
-                    !isUtf8Continuation(bytes[i + 2]) ||
-                    !isUtf8Continuation(bytes[i + 3])
-                ) {
-                    return null
-                }
-                i += 4
-            }
-            b0 == 0xF4 -> {
-                if (i + 3 >= n) return null
-                val b1 = bytes[i + 1].toInt() and 0xFF
-                if (b1 !in 0x80..0x8F || !isUtf8Continuation(bytes[i + 2]) || !isUtf8Continuation(bytes[i + 3])) {
-                    return null
-                }
-                i += 4
-            }
-            else -> return null
-        }
-    }
-    return bytes.decodeToString()
-}
-
-private fun isUtf8Continuation(b: Byte): Boolean = (b.toInt() and 0xC0) == 0x80
-
-private const val ASCII_MAX: Int = 0x7f
+private const val URN_PREFIX_STR: String = "urn:uuid:"
 private const val HYPHEN_CODE: Int = 45
+private const val INVALID_HEX_CODE: Int = 0xff
+private const val OPEN_BRACE_UBYTE: UByte = 123u
+private const val CLOSE_BRACE_UBYTE: UByte = 125u
 
-private fun Char.isAsciiHexDigit(): Boolean =
-    this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
+private fun startsWithUrnPrefix(bytes: List<UByte>): Boolean {
+    if (bytes.len() < URN_PREFIX_STR.len()) return false
+    for (i in 0 until URN_PREFIX_STR.len()) {
+        if (bytes[i] != URN_PREFIX_STR[i].code.toUByte()) return false
+    }
+    return true
+}
