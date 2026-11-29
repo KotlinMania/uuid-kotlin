@@ -1,4 +1,6 @@
 // port-lint: source sha1.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.uuid
 
 internal object Sha1 {

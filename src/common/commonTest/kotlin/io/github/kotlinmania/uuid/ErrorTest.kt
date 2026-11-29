@@ -51,4 +51,12 @@ class ErrorTest {
         assertEquals("invalid group length in group 0: expected 8, found 9", braced.toString())
         assertEquals("invalid group length in group 0: expected 8, found 9", urn.toString())
     }
+
+    @Test
+    fun errorImplementsRustStdErrorAndDebugFormatting() {
+        val error = InvalidUuid("67e5504410b1426f9247bb680e5fe0c".encodeToByteArray()).intoErr()
+        assertEquals(error.toString(), error.description())
+        assertEquals(error, error.clone())
+        assertEquals("Error(ParseSimpleLength { len: 31 })", error.debugString())
+    }
 }

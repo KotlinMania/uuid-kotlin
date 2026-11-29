@@ -1,9 +1,25 @@
 // port-lint: source timestamp.rs
-@file:OptIn(kotlin.time.ExperimentalTime::class)
+@file:OptIn(
+    kotlin.time.ExperimentalTime::class,
+    kotlin.concurrent.atomics.ExperimentalAtomicApi::class,
+    kotlin.experimental.ExperimentalObjCRefinement::class,
+)
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
+import io.github.kotlinmania.rustlang.core.num.saturatingAdd
+import io.github.kotlinmania.rustlang.core.num.saturatingMul
+import io.github.kotlinmania.rustlang.core.num.wrappingAdd
+import io.github.kotlinmania.rustlang.core.num.wrappingMul
+import io.github.kotlinmania.rustlang.core.num.wrappingSub
+import io.github.kotlinmania.rustlang.std.time.SystemTime
+import kotlin.concurrent.atomics.AtomicBoolean
+import kotlin.concurrent.atomics.AtomicInt
+import kotlin.native.HiddenFromObjC
 import kotlin.time.Clock
+import io.github.kotlinmania.rustlang.core.time.Duration as RustDuration
 
 /**
  * The number of 100-ns ticks between the UUID epoch (1582-10-15) and Unix epoch (1970-01-01).
@@ -11,33 +27,88 @@ import kotlin.time.Clock
 public const val UUID_TICKS_BETWEEN_EPOCHS: ULong = 0x01B21DD213814000uL
 
 /**
+ * Gregorian timestamp components returned by [Timestamp.gregorian].
+ */
+public data class GregorianTimestamp(
+    public val ticks: ULong,
+    public val counter: UShort,
+)
+
+/**
+ * Unix timestamp components returned by [Timestamp.unix].
+ */
+public data class UnixTimestamp(
+    public val seconds: ULong,
+    public val subsecNanos: UInt,
+)
+
+/**
  * The timestamp used in version 1, 6, and 7 UUIDs.
  */
-public class Timestamp internal constructor(
+public class Timestamp private constructor(
     internal val seconds: ULong,
     internal val subsecNanos: UInt,
-    internal val counter: ULong,
+    internal val counter128: U128,
     internal val usableCounterBits: UByte,
 ) {
+    internal constructor(
+        seconds: ULong,
+        subsecNanos: UInt,
+        counter: ULong,
+        usableCounterBits: UByte,
+    ) : this(seconds, subsecNanos, U128.fromULong(counter), usableCounterBits)
+
+    internal val counter: ULong
+        get() = counter128.low
+
+    public fun clone(): Timestamp =
+        Timestamp(seconds, subsecNanos, counter128, usableCounterBits)
+
     /**
      * Get the value of the timestamp as the number of 100 nanosecond ticks since 00:00:00.00,
      * 15 October 1582 and a 14-bit counter, as used in versions 1 and 6 UUIDs.
      */
+    @HiddenFromObjC
     public fun toGregorian(): Pair<ULong, UShort> =
-        unixToGregorianTicks(seconds, subsecNanos) to (counter.toUShort() and 0x3FFFu)
+        unixToGregorianTicks(seconds, subsecNanos) to (counter128.toUShort() and 0x3FFFu)
+
+    /**
+     * Get the value of the timestamp as a [GregorianTimestamp] value record.
+     */
+    public fun gregorian(): GregorianTimestamp =
+        GregorianTimestamp(
+            ticks = unixToGregorianTicks(seconds, subsecNanos),
+            counter = counter128.toUShort() and 0x3FFFu,
+        )
 
     /**
      * Get the value of the timestamp as a Gregorian timestamp (deprecated alias).
      */
+    @HiddenFromObjC
     @Deprecated("use toGregorian()", ReplaceWith("toGregorian()"))
     public fun toRfc4122(): Pair<ULong, UShort> = toGregorian()
 
     internal fun counter(): Pair<ULong, UByte> = counter to usableCounterBits
 
+    internal fun counter128(): Pair<U128, UByte> = counter128 to usableCounterBits
+
     /**
      * Get the value of the timestamp as a Unix timestamp, as used in version 7 UUIDs.
      */
+    @HiddenFromObjC
     public fun toUnix(): Pair<ULong, UInt> = seconds to subsecNanos
+
+    /**
+     * Get the value of the timestamp as a [UnixTimestamp] value record.
+     */
+    public fun unix(): UnixTimestamp = UnixTimestamp(seconds, subsecNanos)
+
+    /**
+     * Converts this [Timestamp] into a standard library [SystemTime].
+     */
+    @HiddenFromObjC
+    public fun toSystemTime(): SystemTime =
+        SystemTime.UNIX_EPOCH + RustDuration.new(seconds, subsecNanos)
 
     /**
      * Deprecated alias for converting nanoseconds.
@@ -45,29 +116,47 @@ public class Timestamp internal constructor(
     @Deprecated("use toUnix()", ReplaceWith("toUnix().second"))
     public fun toUnixNanos(): UInt = subsecNanos
 
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugStruct(out, "Timestamp")
+            .field("seconds", seconds)
+            .field("subsec_nanos", subsecNanos)
+            .field("counter", counter128)
+            .field("usable_counter_bits", usableCounterBits)
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
+
     override fun equals(other: Any?): Boolean =
         other is Timestamp &&
             seconds == other.seconds &&
             subsecNanos == other.subsecNanos &&
-            counter == other.counter &&
+            counter128 == other.counter128 &&
             usableCounterBits == other.usableCounterBits
 
     override fun hashCode(): Int {
         var result = seconds.hashCode()
         result = 31 * result + subsecNanos.hashCode()
-        result = 31 * result + counter.hashCode()
+        result = 31 * result + counter128.hashCode()
         result = 31 * result + usableCounterBits.hashCode()
         return result
     }
 
     override fun toString(): String =
-        "Timestamp(seconds=$seconds, subsecNanos=$subsecNanos, counter=$counter, usableCounterBits=$usableCounterBits)"
+        "Timestamp(seconds=$seconds, subsecNanos=$subsecNanos, counter=$counter128, usableCounterBits=$usableCounterBits)"
 
     public companion object {
-        private val sharedContextInstance = Context()
+        private val sharedContextInstance = Context(0u)
+        private val sharedContextInitialized = AtomicBoolean(false)
         private val sharedContextV7Instance = ContextV7()
 
-        internal fun sharedContext(): Context = sharedContextInstance
+        internal fun sharedContext(): Context {
+            if (sharedContextInitialized.compareAndSet(expectedValue = false, newValue = true)) {
+                sharedContextInstance.seed(Rng.u16())
+            }
+            return sharedContextInstance
+        }
 
         internal fun sharedContextV7(): ContextV7 = sharedContextV7Instance
 
@@ -82,11 +171,45 @@ public class Timestamp internal constructor(
         }
 
         /**
+         * Construct a timestamp from the current system time using a [Context].
+         */
+        public fun nowWithContext(context: Context): Timestamp = now(context)
+
+        /**
+         * Construct a timestamp from the current system time using a [ContextV7].
+         */
+        public fun nowWithContextV7(context: ContextV7): Timestamp = now(context)
+
+        /**
+         * Construct a timestamp from a Unix timestamp with [NoContext].
+         */
+        public fun fromUnixNoContext(seconds: ULong, subsecNanos: UInt): Timestamp =
+            fromUnix(NoContext, seconds, subsecNanos)
+
+        /**
+         * Construct a timestamp from a Unix timestamp with a 14-bit [Context].
+         */
+        public fun fromUnixWithContext(
+            context: Context,
+            seconds: ULong,
+            subsecNanos: UInt,
+        ): Timestamp = fromUnix(context, seconds, subsecNanos)
+
+        /**
+         * Construct a timestamp from a Unix timestamp with a 42-bit [ContextV7].
+         */
+        public fun fromUnixWithContextV7(
+            context: ContextV7,
+            seconds: ULong,
+            subsecNanos: UInt,
+        ): Timestamp = fromUnix(context, seconds, subsecNanos)
+
+        /**
          * Construct a timestamp from Gregorian ticks and a 14-bit counter, as used in versions 1 and 6 UUIDs.
          */
         public fun fromGregorian(ticks: ULong, counter: UShort): Timestamp {
             val (seconds, subsecNanos) = gregorianToUnix(ticks)
-            return Timestamp(seconds, subsecNanos, counter.toULong(), 14u)
+            return Timestamp(seconds, subsecNanos, U128.fromUShort(counter), 14u)
         }
 
         /**
@@ -106,31 +229,65 @@ public class Timestamp internal constructor(
             val result = context.generateTimestampSequence(seconds, subsecNanos)
             val c =
                 when (val value = result.counter) {
-                    is ULong -> value
-                    is UInt -> value.toULong()
-                    is UShort -> value.toULong()
-                    is UByte -> value.toULong()
-                    is Number -> value.toLong().toULong()
-                    else -> 0uL
+                    is U128 -> value
+                    is ULong -> U128.fromULong(value)
+                    is UInt -> U128.fromUInt(value)
+                    is UShort -> U128.fromUShort(value)
+                    is UByte -> U128.fromUByte(value)
+                    is Number -> U128.fromULong(value.toLong().toULong())
+                    else -> U128.ZERO
                 }
             return Timestamp(result.seconds, result.subsecNanos, c, context.usableBits().toUByte())
         }
 
         /**
-         * Construct a timestamp from raw Unix timestamp components and counter.
+         * Construct a timestamp from raw Unix timestamp components and 64-bit counter.
          */
         public fun fromUnixTime(
             seconds: ULong,
             subsecNanos: UInt,
             counter: ULong,
             usableCounterBits: UByte,
+        ): Timestamp = Timestamp(seconds, subsecNanos, U128.fromULong(counter), usableCounterBits)
+
+        /**
+         * Construct a timestamp from raw Unix timestamp components and 128-bit counter.
+         */
+        @HiddenFromObjC
+        public fun fromUnixTime(
+            seconds: ULong,
+            subsecNanos: UInt,
+            counter: U128,
+            usableCounterBits: UByte,
         ): Timestamp = Timestamp(seconds, subsecNanos, counter, usableCounterBits)
 
+        /**
+         * Attempts to convert a standard library [SystemTime] into a [Timestamp].
+         * Fails if the system time is earlier than the Unix epoch.
+         */
+        @HiddenFromObjC
+        public fun tryFrom(st: SystemTime): Result<Timestamp> {
+            val dur =
+                st.durationSince(SystemTime.UNIX_EPOCH).ok()
+                    ?: return Result.failure(
+                        Error(
+                            ErrorKind.InvalidSystemTime(
+                                "unable to convert the system tie into a Unix timestamp",
+                            ),
+                        ),
+                    )
+            return Result.success(
+                fromUnixTime(dur.asSecs(), dur.subsecNanos(), U128.ZERO, 0u),
+            )
+        }
+
         internal fun unixToGregorianTicks(seconds: ULong, nanos: UInt): ULong =
-            UUID_TICKS_BETWEEN_EPOCHS + (seconds * 10_000_000uL) + (nanos.toULong() / 100uL)
+            UUID_TICKS_BETWEEN_EPOCHS
+                .wrappingAdd(seconds.wrappingMul(10_000_000uL))
+                .wrappingAdd(nanos.toULong() / 100uL)
 
         internal fun gregorianToUnix(ticks: ULong): Pair<ULong, UInt> {
-            val diff = ticks - UUID_TICKS_BETWEEN_EPOCHS
+            val diff = ticks.wrappingSub(UUID_TICKS_BETWEEN_EPOCHS)
             val seconds = diff / 10_000_000uL
             val nanos = (diff % 10_000_000uL).toUInt() * 100u
             return seconds to nanos
@@ -279,7 +436,7 @@ public interface ClockSequence<T> {
     /**
      * The number of usable bits from the least significant bit in the result of sequence generation.
      */
-    public fun usableBits(): Int
+    public fun usableBits(): Int = 16
 }
 
 /**
@@ -288,20 +445,31 @@ public interface ClockSequence<T> {
 public class Context(
     count: UShort,
 ) : ClockSequence<UShort> {
-    private var count: Int = count.toInt() and 0x3FFF
+    private val count: AtomicInt = AtomicInt(count.toInt() and 0xFFFF)
 
     public constructor() : this(Rng.u16())
 
+    internal fun seed(initial: UShort) {
+        count.store(initial.toInt() and 0xFFFF)
+    }
+
     override fun generateSequence(seconds: ULong, subsecNanos: UInt): UShort {
         if (seconds == 0uL && subsecNanos == 0u) {
-            // no-op
+            // parameters unused by wrapping counter
         }
-        val current = count
-        count = (current + 1) and 0x3FFF
-        return current.toUShort()
+        return (count.fetchAndAdd(1) and 0x3FFF).toUShort()
     }
 
     override fun usableBits(): Int = 14
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugStruct(out, "Context")
+            .field("count", count.load() and 0xFFFF)
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
 
     public companion object {
         public fun newRandom(): Context = Context(Rng.u16())
@@ -314,7 +482,7 @@ public class Context(
 public object NoContext : ClockSequence<UShort> {
     override fun generateSequence(seconds: ULong, subsecNanos: UInt): UShort {
         if (seconds == 0uL && subsecNanos == 0u) {
-            // no-op
+            // parameters unused by zero counter
         }
         return 0u
     }
@@ -384,26 +552,50 @@ public class ContextV7(
 
     override fun usableBits(): Int = USABLE_BITS
 
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugStruct(out, "ContextV7")
+            .field("timestamp", timestamp)
+            .field("counter", counter)
+            .field("adjust", adjust)
+            .field("precision", precision)
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
+
     public companion object {
         public const val USABLE_BITS: Int = 42
         private const val RESEED_MASK: ULong = 0x000001FFFFFFFFFFuL
         private const val MAX_COUNTER: ULong = 0x000003FFFFFFFFFFuL
+        private val NANOS_PER_SEC_U128: U128 = U128.fromULong(1_000_000_000uL)
+        private val NANOS_PER_MILLI_U128: U128 = U128.fromULong(1_000_000uL)
     }
 
     public data class Adjust(
         val byNs: ULong,
     ) {
+        internal var byNs128: U128 = U128.fromULong(byNs)
+
+        @HiddenFromObjC
         fun apply(seconds: ULong, subsecNanos: UInt): Pair<ULong, UInt> {
-            if (byNs == 0uL) return seconds to subsecNanos
-            val totalNs = seconds * 1_000_000_000uL + subsecNanos.toULong() + byNs
-            val newSecs = totalNs / 1_000_000_000uL
-            val newNanos = (totalNs % 1_000_000_000uL).toUInt()
+            if (byNs128 == U128.ZERO) return seconds to subsecNanos
+            val totalNs =
+                U128
+                    .fromULong(seconds)
+                    .saturatingMul128(NANOS_PER_SEC_U128)
+                    .saturatingAdd128(U128.fromUInt(subsecNanos))
+                    .saturatingAdd128(byNs128)
+            val newSecs = (totalNs / NANOS_PER_SEC_U128).toULong()
+            val newNanos = (totalNs % NANOS_PER_SEC_U128).toUInt()
             return newSecs to newNanos
         }
 
         companion object {
-            fun byMillis(millis: UInt): Adjust =
-                Adjust(millis.toULong() * 1_000_000uL)
+            fun byMillis(millis: UInt): Adjust {
+                val ns128 = U128.fromUInt(millis).saturatingMul128(NANOS_PER_MILLI_U128)
+                return Adjust(ns128.toULong()).also { it.byNs128 = ns128 }
+            }
         }
     }
 
@@ -412,6 +604,7 @@ public class ContextV7(
         val seconds: ULong = 0uL,
         val subsecNanos: UInt = 0u,
     ) {
+        @HiddenFromObjC
         fun advance(seconds: ULong, subsecNanos: UInt): Pair<ReseedingTimestamp, Boolean> {
             val incoming = fromTs(seconds, subsecNanos)
             return if (incoming.lastSeed > this.lastSeed) {
@@ -431,7 +624,10 @@ public class ContextV7(
 
         companion object {
             fun fromTs(seconds: ULong, subsecNanos: UInt): ReseedingTimestamp {
-                val lastSeed = seconds * 1000uL + (subsecNanos / 1_000_000u).toULong()
+                val lastSeed =
+                    seconds
+                        .saturatingMul(1000uL)
+                        .saturatingAdd((subsecNanos / 1_000_000u).toULong())
                 return ReseedingTimestamp(lastSeed, seconds, subsecNanos)
             }
         }
@@ -478,6 +674,12 @@ public class ContextV7(
     }
 }
 
+private fun U128.saturatingAdd128(rhs: U128): U128 =
+    if (this > U128.MAX - rhs) U128.MAX else this + rhs
+
+private fun U128.saturatingMul128(rhs: U128): U128 =
+    if (rhs != U128.ZERO && this > U128.MAX / rhs) U128.MAX else this * rhs
+
 /**
  * A wrapper for a context that uses thread-local or shared storage.
  */
@@ -491,12 +693,18 @@ public class ThreadLocalContext<C : ClockSequence<*>>(
         seconds: ULong,
         subsecNanos: UInt,
     ): TimestampSequenceResult<Any?> {
-        @Suppress("UNCHECKED_CAST")
-        val res = context.generateTimestampSequence(seconds, subsecNanos) as TimestampSequenceResult<Any?>
-        return res
+        val res = context.generateTimestampSequence(seconds, subsecNanos)
+        return TimestampSequenceResult(res.counter, res.seconds, res.subsecNanos)
     }
 
     override fun usableBits(): Int = context.usableBits()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugStruct(out, "ThreadLocalContext").finishNonExhaustive()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
 }
 
 public typealias SharedContextV7 = ThreadLocalContext<ContextV7>

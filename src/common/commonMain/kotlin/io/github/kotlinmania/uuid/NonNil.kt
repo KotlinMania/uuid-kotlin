@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.num.nonzero.NonZeroU128
 import io.github.kotlinmania.serde.SerdeError
 import io.github.kotlinmania.serde.SerdeResult
 import io.github.kotlinmania.serdecore.de.Deserialize
@@ -12,11 +13,6 @@ import io.github.kotlinmania.serdecore.de.Unexpected
 import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
 import kotlin.native.HiddenFromObjC
-
-/**
- * A wrapper type for nil UUIDs that provides a more memory-efficient
- * `Option<NonNilUuid>` representation.
- */
 
 /**
  * A UUID that is guaranteed not to be the [nil UUID](https://www.ietf.org/rfc/rfc9562.html#name-nil-uuid).
@@ -49,10 +45,18 @@ public class NonNilUuid private constructor(
     private val inner: Uuid,
 ) : Comparable<NonNilUuid>,
     Serialize {
+    public fun clone(): NonNilUuid = NonNilUuid(inner.clone())
+
     /**
      * Get the underlying [Uuid] value.
      */
     public fun get(): Uuid = inner
+
+    /**
+     * Converts this [NonNilUuid] into a [NonZeroU128].
+     */
+    @HiddenFromObjC
+    public fun asNonZeroU128(): NonZeroU128 = NonZeroU128(inner.asU128Value())
 
     override fun compareTo(other: NonNilUuid): Int = inner.compareTo(other.inner)
 
@@ -63,10 +67,14 @@ public class NonNilUuid private constructor(
     override fun toString(): String = inner.toString()
 
     /**
-     * Formats the wrapped UUID using its `Debug` shape, mirroring the upstream
-     * `fmt::Debug` impl that delegates to `Uuid::from(*self)`.
+     * Formats the wrapped UUID using its `Debug` shape.
      */
     public fun debug(): String = inner.toString()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        inner.fmtDebug(out)
+    }
 
     /**
      * Formats the wrapped UUID using its display shape.
@@ -74,8 +82,7 @@ public class NonNilUuid private constructor(
     public fun fmt(): String = inner.toString()
 
     /**
-     * Compares this non-nil UUID with a plain [Uuid], mirroring upstream
-     * `PartialEq<Uuid> for NonNilUuid`.
+     * Compares this non-nil UUID with a plain [Uuid].
      */
     public fun equalsUuid(other: Uuid): Boolean = inner == other
 
@@ -85,8 +92,7 @@ public class NonNilUuid private constructor(
     public fun eq(other: Uuid): Boolean = inner == other
 
     /**
-     * Compares this non-nil UUID with a plain [Uuid] using lexicographic byte
-     * order, mirroring upstream `PartialOrd<Uuid> for NonNilUuid`.
+     * Compares this non-nil UUID with a plain [Uuid] using lexicographic byte order.
      */
     public fun compareToUuid(other: Uuid): Int = inner.compareTo(other)
 
@@ -116,6 +122,13 @@ public class NonNilUuid private constructor(
          * Converts a [NonNilUuid] back into a [Uuid].
          */
         public fun fromNonNil(nonNil: NonNilUuid): Uuid = nonNil.inner
+
+        /**
+         * Converts a [NonZeroU128] into a [NonNilUuid].
+         */
+        @HiddenFromObjC
+        public fun fromNonZeroU128(value: NonZeroU128): NonNilUuid =
+            NonNilUuid(Uuid.fromU128(value.get()))
 
         /**
          * Attempts to convert a [Uuid] into a [NonNilUuid].
@@ -154,13 +167,11 @@ public class NonNilUuid private constructor(
 }
 
 /**
- * Compares a plain [Uuid] against a [NonNilUuid], mirroring upstream
- * `PartialOrd<NonNilUuid> for Uuid`.
+ * Compares a plain [Uuid] against a [NonNilUuid].
  */
 public fun Uuid.compareTo(other: NonNilUuid): Int = this.compareTo(other.get())
 
 /**
- * Equality between a plain [Uuid] and a [NonNilUuid], mirroring upstream
- * `PartialEq<NonNilUuid> for Uuid`.
+ * Equality between a plain [Uuid] and a [NonNilUuid].
  */
 public fun Uuid.equalsNonNil(other: NonNilUuid): Boolean = this == other.get()

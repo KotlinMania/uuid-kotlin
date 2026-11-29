@@ -1,6 +1,9 @@
 // port-lint: tests timestamp.rs
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.time.Duration
+import io.github.kotlinmania.rustlang.std.time.SystemTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -19,6 +22,10 @@ class TimestampTest {
     fun toGregorianTruncatesToUsableBits() {
         val ts = Timestamp.fromGregorian(123uL, UShort.MAX_VALUE)
         assertEquals(123uL to (UShort.MAX_VALUE.toInt() ushr 2).toUShort(), ts.toGregorian())
+        assertEquals(
+            GregorianTimestamp(123uL, (UShort.MAX_VALUE.toInt() ushr 2).toUShort()),
+            ts.gregorian(),
+        )
     }
 
     @Test
@@ -109,6 +116,7 @@ class TimestampTest {
 
         val ts = Timestamp.fromUnix(context, seconds, subsecNanos)
         assertEquals(1_496_854_535uL to 813_946_000u, ts.toUnix())
+        assertEquals(UnixTimestamp(1_496_854_535uL, 813_946_000u), ts.unix())
     }
 
     @Test
@@ -145,29 +153,30 @@ class TimestampTest {
         contextV7AdditionalPrecision()
     }
 
-    private fun knownSystemTime(): Pair<ULong, UInt> = 1_501_520_400uL to 1_000u
+    private fun knownSystemTime(): SystemTime =
+        SystemTime.UNIX_EPOCH + Duration.new(1_501_520_400uL, 1_000u)
 
     private fun knownTimestamp(): Timestamp =
-        Timestamp.fromUnixTime(1_501_520_400uL, 1_000u, 0uL, 0u)
+        Timestamp.fromUnixTime(1_501_520_400uL, 1_000u, U128.ZERO, 0u)
 
     @Test
     fun toSystemTime() {
-        val st = knownTimestamp().toUnix()
+        val st: SystemTime = knownTimestamp().toSystemTime()
         assertEquals(knownSystemTime(), st)
     }
 
     @Test
     fun fromSystemTime() {
-        val (seconds, nanos) = knownSystemTime()
-        val ts = Timestamp.fromUnixTime(seconds, nanos, 0uL, 0u)
+        val ts = Timestamp.tryFrom(knownSystemTime()).getOrThrow()
         assertEquals(knownTimestamp(), ts)
     }
 
     @Test
     fun fromSystemTimeBeforeEpoch() {
-        // Epoch bounds verification
-        val (seconds, _) = knownSystemTime()
-        assertTrue(seconds > 0uL)
+        val beforeEpoch = SystemTime.UNIX_EPOCH.checkedSub(Duration.fromSecs(1_000uL))!!
+        val res = Timestamp.tryFrom(beforeEpoch)
+        assertTrue(res.isFailure)
+        assertTrue(res.exceptionOrNull().toString().startsWith("the system timestamp is invalid:"))
     }
 
     @Test
@@ -184,5 +193,13 @@ class TimestampTest {
         for (context in contexts) {
             Timestamp.fromUnix(context, seconds, subsecNanos)
         }
+    }
+
+    @Test
+    fun timestampU128AndDebugFormatting() {
+        val counter128 = U128(0x0102030405060708uL, 0x090a0b0c0d0e0f10uL)
+        val ts = Timestamp.fromUnixTime(42uL, 99u, counter128, 128u)
+        assertEquals(counter128 to 128u.toUByte(), ts.counter128())
+        assertTrue(ts.debugString().startsWith("Timestamp { seconds: 42, subsec_nanos: 99, counter: "))
     }
 }

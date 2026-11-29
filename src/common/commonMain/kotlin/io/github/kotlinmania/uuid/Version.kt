@@ -1,4 +1,8 @@
+@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
+
 package io.github.kotlinmania.uuid
+
+import kotlin.native.HiddenFromObjC
 
 /**
  * The version of the UUID, denoting the generating algorithm.
@@ -55,4 +59,13 @@ public enum class Version(
      * The max, all-ones UUID.
      */
     Max(0xff),
+
+    ;
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        out.append(name)
+    }
+
+    public fun debugString(): String = name
 }

@@ -1,4 +1,6 @@
 // port-lint: source md5.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.uuid
 
 internal object Md5 {

@@ -188,4 +188,14 @@ class NonNilTest {
         assertNotNull(result.getOrNull())
         assertFalse(result.getOrThrow().get().isNil())
     }
+
+    @Test
+    fun testNonZeroU128Roundtrip() {
+        val uuid = Uuid.fromU128(0x0123456789abcdefuL, 0xfedcba9876543210uL)
+        val nonNil = NonNilUuid.new(uuid)!!
+        val nonZero = nonNil.asNonZeroU128()
+        assertEquals(uuid.asU128Value(), nonZero.get())
+        val roundtrip = NonNilUuid.fromNonZeroU128(nonZero)
+        assertEquals(nonNil, roundtrip)
+    }
 }

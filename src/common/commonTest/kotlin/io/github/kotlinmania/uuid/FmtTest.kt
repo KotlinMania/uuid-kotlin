@@ -162,4 +162,25 @@ class FmtTest {
         val braced = Uuid.nil().braced()
         assertEquals(Uuid.from(braced), Uuid.nil())
     }
+
+    @Test
+    fun formattersDefaultCompareAndDebug() {
+        assertEquals(Uuid.nil(), Hyphenated.default().asRef())
+        assertEquals(Uuid.nil(), Simple.default().asRef())
+        assertEquals(Uuid.nil(), Urn.default().asRef())
+        assertEquals(Uuid.nil(), Braced.default().asRef())
+
+        val u1 = Uuid.parseStr("01020304-0506-0708-090a-0b0c0d0e0f10")
+        val u2 = Uuid.parseStr("11020304-0506-0708-090a-0b0c0d0e0f10")
+        assertTrue(u1.hyphenated() < u2.hyphenated())
+        assertTrue(u1.simple() < u2.simple())
+        assertTrue(u1.urn() < u2.urn())
+        assertTrue(u1.braced() < u2.braced())
+
+        assertEquals("Hyphenated(01020304-0506-0708-090a-0b0c0d0e0f10)", u1.hyphenated().debugString())
+        assertEquals(u1.hyphenated(), Hyphenated.parseOrNull(u1.hyphenated().toString()))
+        assertEquals(u1.simple(), Simple.parseOrNull(u1.simple().toString()))
+        assertEquals(u1.urn(), Urn.parseOrNull(u1.urn().toString()))
+        assertEquals(u1.braced(), Braced.parseOrNull(u1.braced().toString()))
+    }
 }

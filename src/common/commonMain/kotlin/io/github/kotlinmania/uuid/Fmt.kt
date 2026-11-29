@@ -3,6 +3,7 @@
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.serde.SerdeResult
 import io.github.kotlinmania.serdecore.de.Deserialize
 import io.github.kotlinmania.serdecore.de.Deserializer
@@ -17,16 +18,32 @@ import kotlin.native.HiddenFromObjC
  */
 public class Hyphenated internal constructor(
     private val uuid: Uuid,
-) : Serialize {
+) : Comparable<Hyphenated>,
+    Serialize {
+    public fun clone(): Hyphenated = Hyphenated(uuid.clone())
+
     public fun encodeLower(buffer: ByteArray): String = encodeHyphenated(uuid.rawBytes(), buffer, upper = false)
 
     public fun encodeUpper(buffer: ByteArray): String = encodeHyphenated(uuid.rawBytes(), buffer, upper = true)
 
     public fun asUuid(): Uuid = uuid
 
+    public fun asRef(): Uuid = uuid
+
     public fun intoUuid(): Uuid = uuid
 
     public fun fmt(): String = toString()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugTuple(out, "Hyphenated")
+            .fieldWith { uuid.fmtDebug(it) }
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
+
+    override fun compareTo(other: Hyphenated): Int = uuid.compareTo(other.uuid)
 
     override fun equals(other: Any?): Boolean = other is Hyphenated && uuid == other.uuid
 
@@ -43,6 +60,8 @@ public class Hyphenated internal constructor(
          */
         public const val LENGTH: Int = 36
 
+        public fun default(): Hyphenated = Hyphenated(Uuid.nil())
+
         /**
          * Creates a [Hyphenated] formatter from a [Uuid].
          */
@@ -52,6 +71,11 @@ public class Hyphenated internal constructor(
          * Creates a [Hyphenated] formatter from a [Uuid].
          */
         public fun from(uuid: Uuid): Hyphenated = Hyphenated(uuid)
+
+        /**
+         * Parses a hyphenated UUID formatter from a string, returning null on invalid input.
+         */
+        public fun parseOrNull(input: String): Hyphenated? = parse(input).getOrNull()
 
         /**
          * Parses a hyphenated UUID formatter from a string.
@@ -87,14 +111,32 @@ public class Hyphenated internal constructor(
  */
 public class Simple internal constructor(
     private val uuid: Uuid,
-) : Serialize {
+) : Comparable<Simple>,
+    Serialize {
+    public fun clone(): Simple = Simple(uuid.clone())
+
     public fun encodeLower(buffer: ByteArray): String = encodeSimple(uuid.rawBytes(), buffer, upper = false)
 
     public fun encodeUpper(buffer: ByteArray): String = encodeSimple(uuid.rawBytes(), buffer, upper = true)
 
     public fun asUuid(): Uuid = uuid
 
+    public fun asRef(): Uuid = uuid
+
     public fun intoUuid(): Uuid = uuid
+
+    public fun fmt(): String = toString()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugTuple(out, "Simple")
+            .fieldWith { uuid.fmtDebug(it) }
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
+
+    override fun compareTo(other: Simple): Int = uuid.compareTo(other.uuid)
 
     override fun equals(other: Any?): Boolean = other is Simple && uuid == other.uuid
 
@@ -111,6 +153,8 @@ public class Simple internal constructor(
          */
         public const val LENGTH: Int = 32
 
+        public fun default(): Simple = Simple(Uuid.nil())
+
         /**
          * Creates a [Simple] formatter from a [Uuid].
          */
@@ -120,6 +164,11 @@ public class Simple internal constructor(
          * Creates a [Simple] formatter from a [Uuid].
          */
         public fun from(uuid: Uuid): Simple = Simple(uuid)
+
+        /**
+         * Parses a simple UUID formatter from a string, returning null on invalid input.
+         */
+        public fun parseOrNull(input: String): Simple? = parse(input).getOrNull()
 
         /**
          * Parses a simple UUID formatter from a string.
@@ -155,14 +204,32 @@ public class Simple internal constructor(
  */
 public class Urn internal constructor(
     private val uuid: Uuid,
-) : Serialize {
+) : Comparable<Urn>,
+    Serialize {
+    public fun clone(): Urn = Urn(uuid.clone())
+
     public fun encodeLower(buffer: ByteArray): String = encodeUrn(uuid.rawBytes(), buffer, upper = false)
 
     public fun encodeUpper(buffer: ByteArray): String = encodeUrn(uuid.rawBytes(), buffer, upper = true)
 
     public fun asUuid(): Uuid = uuid
 
+    public fun asRef(): Uuid = uuid
+
     public fun intoUuid(): Uuid = uuid
+
+    public fun fmt(): String = toString()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugTuple(out, "Urn")
+            .fieldWith { uuid.fmtDebug(it) }
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
+
+    override fun compareTo(other: Urn): Int = uuid.compareTo(other.uuid)
 
     override fun equals(other: Any?): Boolean = other is Urn && uuid == other.uuid
 
@@ -179,6 +246,8 @@ public class Urn internal constructor(
          */
         public const val LENGTH: Int = 45
 
+        public fun default(): Urn = Urn(Uuid.nil())
+
         /**
          * Creates a [Urn] formatter from a [Uuid].
          */
@@ -188,6 +257,11 @@ public class Urn internal constructor(
          * Creates a [Urn] formatter from a [Uuid].
          */
         public fun from(uuid: Uuid): Urn = Urn(uuid)
+
+        /**
+         * Parses a URN UUID formatter from a string, returning null on invalid input.
+         */
+        public fun parseOrNull(input: String): Urn? = parse(input).getOrNull()
 
         /**
          * Parses a URN UUID formatter from a string.
@@ -223,14 +297,32 @@ public class Urn internal constructor(
  */
 public class Braced internal constructor(
     private val uuid: Uuid,
-) : Serialize {
+) : Comparable<Braced>,
+    Serialize {
+    public fun clone(): Braced = Braced(uuid.clone())
+
     public fun encodeLower(buffer: ByteArray): String = encodeBraced(uuid.rawBytes(), buffer, upper = false)
 
     public fun encodeUpper(buffer: ByteArray): String = encodeBraced(uuid.rawBytes(), buffer, upper = true)
 
     public fun asUuid(): Uuid = uuid
 
+    public fun asRef(): Uuid = uuid
+
     public fun intoUuid(): Uuid = uuid
+
+    public fun fmt(): String = toString()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugTuple(out, "Braced")
+            .fieldWith { uuid.fmtDebug(it) }
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
+
+    override fun compareTo(other: Braced): Int = uuid.compareTo(other.uuid)
 
     override fun equals(other: Any?): Boolean = other is Braced && uuid == other.uuid
 
@@ -247,6 +339,8 @@ public class Braced internal constructor(
          */
         public const val LENGTH: Int = 38
 
+        public fun default(): Braced = Braced(Uuid.nil())
+
         /**
          * Creates a [Braced] formatter from a [Uuid].
          */
@@ -256,6 +350,11 @@ public class Braced internal constructor(
          * Creates a [Braced] formatter from a [Uuid].
          */
         public fun from(uuid: Uuid): Braced = Braced(uuid)
+
+        /**
+         * Parses a braced UUID formatter from a string, returning null on invalid input.
+         */
+        public fun parseOrNull(input: String): Braced? = parse(input).getOrNull()
 
         /**
          * Parses a braced UUID formatter from a string.

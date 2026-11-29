@@ -192,4 +192,20 @@ class BuilderTest {
         val uuid = Builder.fromSortedRfc4122Timestamp(0x12345678uL, 0x9abcu, nodeId).intoUuid()
         assertEquals(Version.SortMac, uuid.getVersion())
     }
+
+    @Test
+    fun testFromU128ValueAndLeRoundtrip() {
+        val value =
+            io.github.kotlinmania.rustlang.core.U128(
+                0xa1a2a3a4b1b2c1c2uL,
+                0xd1d2d3d4d5d6d7d8uL,
+            )
+        val uuid = Builder.fromU128(value).intoUuid()
+        assertEquals("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8", uuid.hyphenated().toString())
+        assertEquals(value, uuid.asU128Value())
+
+        val leValue = uuid.toU128LeValue()
+        assertEquals(uuid, Builder.fromU128Le(leValue).intoUuid())
+        assertEquals("Builder(a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8)", Builder(uuid).debugString())
+    }
 }

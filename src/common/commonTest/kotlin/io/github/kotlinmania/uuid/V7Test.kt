@@ -1,6 +1,7 @@
 // port-lint: tests v7.rs
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.U128
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -48,6 +49,15 @@ class V7Test {
     }
 
     @Test
+    fun testSortingSameMillisecondWithContextV7() {
+        val context = ContextV7()
+        val uuid1 = Uuid.newV7(Timestamp.fromUnix(context, 1_497_624_119uL, 1_234u))
+        val uuid2 = Uuid.newV7(Timestamp.fromUnix(context, 1_497_624_119uL, 1_234u))
+
+        assertTrue(uuid1 < uuid2)
+    }
+
+    @Test
     fun testNewTimestampRoundtrip() {
         val time = 1_496_854_535uL
         val timeFraction = 812_000_000u
@@ -61,25 +71,24 @@ class V7Test {
         assertEquals(ts.toUnix(), decodedTs.toUnix())
     }
 
-    private class MaxContext : ClockSequence<ULong> {
-        override fun generateSequence(seconds: ULong, subsecNanos: UInt): ULong = ULong.MAX_VALUE
+    private object MaxContext : ClockSequence<U128> {
+        override fun generateSequence(seconds: ULong, subsecNanos: UInt): U128 = U128.MAX
 
-        override fun usableBits(): Int = 64
+        override fun usableBits(): Int = 128
     }
 
     @Test
     fun testNewMaxContext() {
-        val maxContext = MaxContext()
-
         val time = 1_496_854_535uL
         val timeFraction = 812_000_000u
 
-        val ts = Timestamp.fromUnix(maxContext, time, timeFraction)
+        val ts = Timestamp.fromUnix(MaxContext, time, timeFraction)
 
         val uuid = Uuid.newV7(ts)
 
         assertEquals(Version.SortRand, uuid.getVersion())
         assertEquals(Variant.RFC4122, uuid.getVariant())
+        assertTrue(uuid.hyphenated().toString().endsWith("-bfff-ffffffffffff"))
 
         val decodedTs = uuid.getTimestamp()!!
 

@@ -574,6 +574,20 @@ class UuidTest {
         assertTrue(id1 in set)
         assertFalse(id2 in set)
     }
+
+    @Test
+    fun testU128ValueAndFromSliceLeRoundtrip() {
+        val u = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")
+        val u128 = u.asU128Value()
+        assertEquals(u, Uuid.fromU128(u128))
+        assertEquals(UuidU64Pair(0xa1a2a3a4b1b2c1c2uL, 0xd1d2d3d4d5d6d7d8uL), u.u128Words())
+
+        val u128Le = u.toU128LeValue()
+        assertEquals(u, Uuid.fromU128Le(u128Le))
+        assertEquals(u, Uuid.fromSliceLe(u.toBytesLe()).getOrThrow())
+        assertEquals(u, Uuid.fromBytesRef(u.asBytes()))
+        assertNull(Uuid.fromSliceLeOrNull(byteArrayOf(1, 2, 3)))
+    }
 }
 
 private fun ULong.reverseBytes(): ULong {
