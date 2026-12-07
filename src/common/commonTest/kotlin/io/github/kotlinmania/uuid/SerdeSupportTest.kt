@@ -20,6 +20,8 @@ import io.github.kotlinmania.serdetest.compact
 import io.github.kotlinmania.serdetest.readable
 import io.github.kotlinmania.uuid.external.SerdeSupport
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 private fun deserializeUuid(block: (Deserializer) -> SerdeResult<Uuid>): Deserialize<Uuid> =
     object : Deserialize<Uuid> {
@@ -434,6 +436,119 @@ class SerdeSupportTest {
 
         assertSerTokens(nonNilUuid.readable(), listOf(Token.Str(uuidStr)))
         assertDeTokens(nonNilUuid, NonNilUuid.readable(), listOf(Token.Str(uuidStr)))
+    }
+
+    @Test
+    fun testCompactByteRangeValidation() {
+        assertDeTokensError(
+            deserializeUuid { SerdeSupport.Compact.deserialize(it) },
+            listOf(Token.Tuple(16), Token.I8(-1)),
+            "invalid value: integer `-1`, expected u8",
+        )
+        assertDeTokensError(
+            deserializeUuid { SerdeSupport.Compact.deserialize(it) },
+            listOf(Token.Tuple(16), Token.I32(256)),
+            "invalid value: integer `256`, expected u8",
+        )
+        assertDeTokensError(
+            Uuid.readable(),
+            listOf(Token.Seq(16), Token.I32(300)),
+            "invalid value: integer `300`, expected u8",
+        )
+    }
+
+    @Test
+    fun testCompactSerializePropagatesTupleError() {
+        val failingSerializer =
+            object : Serializer<Unit> {
+                override fun isHumanReadable(): Boolean = false
+
+                override fun serializeBool(v: Boolean): SerdeResult<Unit> = error("unused")
+
+                override fun serializeI8(v: Byte): SerdeResult<Unit> = error("unused")
+
+                override fun serializeI16(v: Short): SerdeResult<Unit> = error("unused")
+
+                override fun serializeI32(v: Int): SerdeResult<Unit> = error("unused")
+
+                override fun serializeI64(v: Long): SerdeResult<Unit> = error("unused")
+
+                override fun serializeU8(v: UByte): SerdeResult<Unit> = error("unused")
+
+                override fun serializeU16(v: UShort): SerdeResult<Unit> = error("unused")
+
+                override fun serializeU32(v: UInt): SerdeResult<Unit> = error("unused")
+
+                override fun serializeU64(v: ULong): SerdeResult<Unit> = error("unused")
+
+                override fun serializeF32(v: Float): SerdeResult<Unit> = error("unused")
+
+                override fun serializeF64(v: Double): SerdeResult<Unit> = error("unused")
+
+                override fun serializeChar(v: Char): SerdeResult<Unit> = error("unused")
+
+                override fun serializeStr(v: String): SerdeResult<Unit> = error("unused")
+
+                override fun serializeBytes(v: ByteArray): SerdeResult<Unit> = error("unused")
+
+                override fun serializeNone(): SerdeResult<Unit> = error("unused")
+
+                override fun <T : Serialize> serializeSome(value: T): SerdeResult<Unit> = error("unused")
+
+                override fun serializeUnit(): SerdeResult<Unit> = error("unused")
+
+                override fun serializeUnitStruct(name: String): SerdeResult<Unit> = error("unused")
+
+                override fun serializeUnitVariant(name: String, variantIndex: UInt, variant: String): SerdeResult<Unit> =
+                    error("unused")
+
+                override fun <T : Serialize> serializeNewtypeStruct(name: String, value: T): SerdeResult<Unit> =
+                    error("unused")
+
+                override fun <T : Serialize> serializeNewtypeVariant(
+                    name: String,
+                    variantIndex: UInt,
+                    variant: String,
+                    value: T,
+                ): SerdeResult<Unit> = error("unused")
+
+                override fun serializeSeq(len: Int?): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeSeq<Unit>> =
+                    error("unused")
+
+                override fun serializeTuple(len: Int): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeTuple<Unit>> =
+                    SerdeResult.failure(SerdeError.custom("upstream tuple failure"))
+
+                override fun serializeTupleStruct(
+                    name: String,
+                    len: Int,
+                ): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeTupleStruct<Unit>> = error("unused")
+
+                override fun serializeTupleVariant(
+                    name: String,
+                    variantIndex: UInt,
+                    variant: String,
+                    len: Int,
+                ): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeTupleVariant<Unit>> = error("unused")
+
+                override fun serializeMap(len: Int?): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeMap<Unit>> =
+                    error("unused")
+
+                override fun serializeStruct(
+                    name: String,
+                    len: Int,
+                ): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeStruct<Unit>> = error("unused")
+
+                override fun serializeStructVariant(
+                    name: String,
+                    variantIndex: UInt,
+                    variant: String,
+                    len: Int,
+                ): SerdeResult<io.github.kotlinmania.serdecore.ser.SerializeStructVariant<Unit>> = error("unused")
+            }
+
+        val res = SerdeSupport.Compact.serialize(Uuid.nil(), failingSerializer)
+        assertTrue(res.isFailure)
+        assertEquals("upstream tuple failure", res.exceptionOrNull()?.message)
     }
 
     companion object {

@@ -20,7 +20,7 @@ Add the dependency to `commonMain` in your `build.gradle.kts`:
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.kotlinmania:uuid-kotlin:0.1.3")
+            implementation("io.github.kotlinmania:uuid-kotlin:0.1.4")
         }
     }
 }
@@ -30,7 +30,7 @@ kotlin {
 
 ```kotlin
 dependencies {
-    implementation("io.github.kotlinmania:uuid-kotlin:0.1.3")
+    implementation("io.github.kotlinmania:uuid-kotlin:0.1.4")
 }
 ```
 

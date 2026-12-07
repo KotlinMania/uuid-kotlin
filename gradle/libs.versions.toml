@@ -12,7 +12,7 @@ kotlinxBenchmark = "0.5.0"
 
 androidxTestRunner = "1.7.0"
 
-rustLang = "0.3.0"
+rustLang = "0.3.5"
 serde = "0.1.12"
 serdeTest = "0.1.2"
 getrandom = "0.2.0"
@@ -52,7 +52,4 @@ uuid-commonMain = [
 ]
 uuid-commonTest = [
   "serde-test-kotlin",
-]
-rust-lang-commonMain = [
-  "rust-lang-kotlin",
 ]

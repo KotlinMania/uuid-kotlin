@@ -1,5 +1,4 @@
 // port-lint: source external/arbitrary_support.rs
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.uuid.external
 
@@ -8,7 +7,6 @@ import io.github.kotlinmania.uuid.Error
 import io.github.kotlinmania.uuid.ErrorKind
 import io.github.kotlinmania.uuid.NonNilUuid
 import io.github.kotlinmania.uuid.Uuid
-import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -20,7 +18,6 @@ public object ArbitrarySupport {
         return Builder.fromRandomBytes(bytes.copyOfRange(0, 16)).intoUuid()
     }
 
-    @HiddenFromObjC
     public fun tryArbitraryUuid(bytes: ByteArray): RustResult<Uuid, Error> =
         if (bytes.size >= 16) {
             RustResult.Ok(Builder.fromRandomBytes(bytes.copyOfRange(0, 16)).intoUuid())
@@ -33,7 +30,6 @@ public object ArbitrarySupport {
         return NonNilUuid.new(uuid)
     }
 
-    @HiddenFromObjC
     public fun tryArbitraryNonNilUuid(bytes: ByteArray): RustResult<NonNilUuid, Error> =
         when (val res = tryArbitraryUuid(bytes)) {
             is RustResult.Ok -> NonNilUuid.tryFromRust(res.okValue())

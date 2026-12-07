@@ -1,7 +1,6 @@
 // port-lint: source error.rs
 @file:OptIn(
     ExperimentalUnsignedTypes::class,
-    kotlin.experimental.ExperimentalObjCRefinement::class,
 )
 
 package io.github.kotlinmania.uuid
@@ -16,14 +15,12 @@ import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.converts.fromUtf8
 import io.github.kotlinmania.rustlang.core.str.converts.fromUtf8Unchecked
 import io.github.kotlinmania.rustlang.core.str.len
-import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.error.Error as StdError
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
  * A general error that can occur when working with UUIDs.
  */
-@HiddenFromObjC
 public class Error internal constructor(
     internal val kind: ErrorKind,
 ) : Exception(),
@@ -45,7 +42,6 @@ public class Error internal constructor(
 
     override fun toString(): String = fmt()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "Error")
             .fieldWith { kind.fmtDebug(it) }
@@ -203,7 +199,6 @@ internal sealed class ErrorKind {
  * cannot be parsed but offering no error details. To get details, use
  * [InvalidUuid.intoErr].
  */
-@HiddenFromObjC
 public class InvalidUuid internal constructor(
     private val bytes: ByteArray,
 ) : Exception(),

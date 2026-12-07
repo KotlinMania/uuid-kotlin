@@ -2,7 +2,6 @@
 @file:OptIn(
     kotlin.time.ExperimentalTime::class,
     kotlin.concurrent.atomics.ExperimentalAtomicApi::class,
-    kotlin.experimental.ExperimentalObjCRefinement::class,
 )
 
 package io.github.kotlinmania.uuid
@@ -23,7 +22,6 @@ import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
 import io.github.kotlinmania.rustlang.std.time.SystemTime
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.AtomicInt
-import kotlin.native.HiddenFromObjC
 import kotlin.time.Clock
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 import io.github.kotlinmania.rustlang.core.time.Duration as RustDuration
@@ -79,7 +77,6 @@ public class Timestamp private constructor(
      * Get the value of the timestamp as the number of 100 nanosecond ticks since 00:00:00.00,
      * 15 October 1582 and a 14-bit counter, as used in versions 1 and 6 UUIDs.
      */
-    @HiddenFromObjC
     public fun toGregorian(): Pair<ULong, UShort> =
         unixToGregorianTicks(seconds, subsecNanos) to (counter128.toUShort() and 0x3FFFu)
 
@@ -95,7 +92,6 @@ public class Timestamp private constructor(
     /**
      * Get the value of the timestamp as a Gregorian timestamp (deprecated alias).
      */
-    @HiddenFromObjC
     @Deprecated("use toGregorian()", ReplaceWith("toGregorian()"))
     public fun toRfc4122(): Pair<ULong, UShort> = toGregorian()
 
@@ -106,7 +102,6 @@ public class Timestamp private constructor(
     /**
      * Get the value of the timestamp as a Unix timestamp, as used in version 7 UUIDs.
      */
-    @HiddenFromObjC
     public fun toUnix(): Pair<ULong, UInt> = seconds to subsecNanos
 
     /**
@@ -117,7 +112,6 @@ public class Timestamp private constructor(
     /**
      * Converts this [Timestamp] into a standard library [SystemTime].
      */
-    @HiddenFromObjC
     public fun toSystemTime(): SystemTime =
         SystemTime.UNIX_EPOCH + RustDuration.new(seconds, subsecNanos)
 
@@ -127,7 +121,6 @@ public class Timestamp private constructor(
     @Deprecated("use toUnix()", ReplaceWith("toUnix().second"))
     public fun toUnixNanos(): UInt = subsecNanos
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugStruct(out, "Timestamp")
             .field("seconds", seconds)
@@ -264,7 +257,6 @@ public class Timestamp private constructor(
         /**
          * Construct a timestamp from raw Unix timestamp components and 128-bit counter.
          */
-        @HiddenFromObjC
         public fun fromUnixTime(
             seconds: ULong,
             subsecNanos: UInt,
@@ -276,14 +268,12 @@ public class Timestamp private constructor(
          * Attempts to convert a standard library [SystemTime] into a [Timestamp].
          * Fails if the system time is earlier than the Unix epoch.
          */
-        @HiddenFromObjC
         public fun tryFrom(st: SystemTime): Result<Timestamp> =
             tryFromRust(st).toKotlinResult()
 
         /**
          * Attempts to convert a standard library [SystemTime] into a [Timestamp], returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun tryFromRust(st: SystemTime): RustResult<Timestamp, Error> =
             st
                 .durationSince(SystemTime.UNIX_EPOCH)
@@ -477,7 +467,6 @@ public class Context(
 
     override fun usableBits(): Int = 14
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugStruct(out, "Context")
             .field("count", count.load() and 0xFFFF)
@@ -567,7 +556,6 @@ public class ContextV7(
 
     override fun usableBits(): Int = USABLE_BITS
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugStruct(out, "ContextV7")
             .field("timestamp", timestamp)
@@ -592,7 +580,6 @@ public class ContextV7(
     ) {
         internal var byNs128: U128 = U128.fromULong(byNs)
 
-        @HiddenFromObjC
         fun apply(seconds: ULong, subsecNanos: UInt): Pair<ULong, UInt> {
             if (byNs128 == U128.ZERO) return seconds to subsecNanos
             val totalNs =
@@ -619,7 +606,6 @@ public class ContextV7(
         val seconds: ULong = 0uL,
         val subsecNanos: UInt = 0u,
     ) {
-        @HiddenFromObjC
         fun advance(seconds: ULong, subsecNanos: UInt): Pair<ReseedingTimestamp, Boolean> {
             val incoming = fromTs(seconds, subsecNanos)
             return if (incoming.lastSeed > this.lastSeed) {
@@ -692,7 +678,6 @@ public class ContextV7(
 /**
  * Generates the next sequence value from an [AssertUnwindSafe]-wrapped [ClockSequence].
  */
-@HiddenFromObjC
 public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.generateSequence(
     seconds: ULong,
     subsecNanos: UInt,
@@ -701,7 +686,6 @@ public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.generateSequence(
 /**
  * Generates the next timestamp sequence from an [AssertUnwindSafe]-wrapped [ClockSequence].
  */
-@HiddenFromObjC
 public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.generateTimestampSequence(
     seconds: ULong,
     subsecNanos: UInt,
@@ -710,7 +694,6 @@ public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.generateTimestampSequen
 /**
  * Returns the usable counter bits of an [AssertUnwindSafe]-wrapped [ClockSequence].
  */
-@HiddenFromObjC
 public fun <T, C : ClockSequence<T>> AssertUnwindSafe<C>.usableBits(): Int = value.usableBits()
 
 /**
@@ -732,7 +715,6 @@ public class ThreadLocalContext<C : ClockSequence<*>>(
 
     override fun usableBits(): Int = context.usableBits()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugStruct(out, "ThreadLocalContext").finishNonExhaustive()
     }

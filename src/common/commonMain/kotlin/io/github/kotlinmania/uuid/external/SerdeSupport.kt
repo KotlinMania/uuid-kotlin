@@ -7,6 +7,7 @@ import io.github.kotlinmania.serdecore.de.Deserialize
 import io.github.kotlinmania.serdecore.de.Deserializer
 import io.github.kotlinmania.serdecore.de.SeqAccess
 import io.github.kotlinmania.serdecore.de.SeqElement
+import io.github.kotlinmania.serdecore.de.U8Deserialize
 import io.github.kotlinmania.serdecore.de.Visitor
 import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
@@ -107,27 +108,7 @@ internal class UuidByteElementSerialize(
 
 internal object UuidByteElementDeserialize : Deserialize<Byte> {
     override fun <D : Deserializer> deserialize(deserializer: D): SerdeResult<Byte> =
-        deserializer.deserializeAny(
-            object : Visitor<Byte> {
-                override fun expecting(): String = "a byte"
-
-                override fun visitU8(v: UByte): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-
-                override fun visitI8(v: Byte): SerdeResult<Byte> = SerdeResult.success(v)
-
-                override fun visitU16(v: UShort): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-
-                override fun visitI16(v: Short): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-
-                override fun visitU32(v: UInt): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-
-                override fun visitI32(v: Int): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-
-                override fun visitU64(v: ULong): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-
-                override fun visitI64(v: Long): SerdeResult<Byte> = SerdeResult.success(v.toByte())
-            },
-        )
+        U8Deserialize.deserialize(deserializer).map { it.toByte() }
 }
 
 internal fun <T> deError(e: Throwable): SerdeResult<T> =
@@ -142,9 +123,9 @@ public object SerdeSupport {
      */
     public object Compact {
         public fun <Ok> serialize(u: Uuid, serializer: Serializer<Ok>): SerdeResult<Ok> {
-            val tuple =
-                serializer.serializeTuple(16).getOrNull()
-                    ?: return SerdeResult.failure(SerdeError.custom("failed to serialize tuple"))
+            val tupleRes = serializer.serializeTuple(16)
+            if (tupleRes.isFailure) return SerdeResult.failure(tupleRes.exceptionOrNull()!!)
+            val tuple = tupleRes.getOrThrow()
             for (b in u.asBytes()) {
                 val elemRes = tuple.serializeElement(UuidByteElementSerialize(b))
                 if (elemRes.isFailure) return SerdeResult.failure(elemRes.exceptionOrNull()!!)
