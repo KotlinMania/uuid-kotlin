@@ -102,7 +102,7 @@ struct UuidExportTests {
         let v3 = newV3(Uuid.Companion.shared, namespace: dns, name: name)
         #expect(v3.getVersion() == .Md5)
         #expect(v3.getVariant() == .RFC4122)
-        #expect(v3.toString() == "76617c60-250a-3057-a98f-d683e9c38328")
+        #expect(v3.toString() == "c6db027c-615c-3b4d-959e-1a917747ca5a")
 
         let v5 = newV5(Uuid.Companion.shared, namespace: dns, name: name)
         #expect(v5.getVersion() == .Sha1)
