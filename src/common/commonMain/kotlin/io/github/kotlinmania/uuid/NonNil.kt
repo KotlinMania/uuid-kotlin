@@ -1,5 +1,4 @@
 // port-lint: source non_nil.rs
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.uuid
 
@@ -17,7 +16,6 @@ import io.github.kotlinmania.serdecore.de.Expected
 import io.github.kotlinmania.serdecore.de.Unexpected
 import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
-import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -64,7 +62,6 @@ public class NonNilUuid private constructor(
     /**
      * Converts this [NonNilUuid] into a [NonZeroU128].
      */
-    @HiddenFromObjC
     public fun asNonZeroU128(): NonZeroU128 = NonZeroU128(inner.asU128Value())
 
     override fun compareTo(other: NonNilUuid): Int = inner.compareTo(other.inner)
@@ -101,7 +98,6 @@ public class NonNilUuid private constructor(
      */
     public fun debug(): String = inner.toString()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         inner.fmtDebug(out)
     }
@@ -134,7 +130,6 @@ public class NonNilUuid private constructor(
     /**
      * Compares ordering with another [Uuid], returning an [Ordering].
      */
-    @HiddenFromObjC
     public fun partialCmpOrdering(other: Uuid): Ordering = inner.cmp(other)
 
     override fun <Ok> serialize(serializer: Serializer<Ok>): SerdeResult<Ok> =
@@ -166,28 +161,24 @@ public class NonNilUuid private constructor(
         /**
          * Converts a [NonZeroU128] into a [NonNilUuid].
          */
-        @HiddenFromObjC
         public fun fromNonZeroU128(value: NonZeroU128): NonNilUuid =
             NonNilUuid(Uuid.fromU128(value.get()))
 
         /**
          * Attempts to convert a [Uuid] into a [NonNilUuid].
          */
-        @HiddenFromObjC
         public fun from(uuid: Uuid): Result<NonNilUuid> = tryFrom(uuid)
 
         /**
          * Attempts to convert a [Uuid] into a [NonNilUuid]. Returns a
          * `Result` whose error is [Error] when the input UUID is nil.
          */
-        @HiddenFromObjC
         public fun tryFrom(uuid: Uuid): Result<NonNilUuid> =
             tryFromRust(uuid).toKotlinResult()
 
         /**
          * Attempts to convert a [Uuid] into a [NonNilUuid] using Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun tryFromRust(uuid: Uuid): RustResult<NonNilUuid, Error> =
             when (val res = tryFromNonZeroU128(uuid.asU128Value())) {
                 is RustResult.Ok -> RustResult.Ok(NonNilUuid(Uuid.fromU128(res.okValue().get())))
@@ -220,7 +211,6 @@ public fun Uuid.compareTo(other: NonNilUuid): Int = this.compareTo(other.get())
 /**
  * Compares ordering of a plain [Uuid] against a [NonNilUuid].
  */
-@HiddenFromObjC
 public fun Uuid.partialCmpOrdering(other: NonNilUuid): Ordering = this.cmp(other.get())
 
 /**

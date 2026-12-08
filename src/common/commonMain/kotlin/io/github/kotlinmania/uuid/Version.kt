@@ -1,4 +1,3 @@
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.uuid
 
@@ -6,7 +5,6 @@ import io.github.kotlinmania.rustlang.core.cmp.Ord
 import io.github.kotlinmania.rustlang.core.cmp.Ordering
 import io.github.kotlinmania.rustlang.core.cmp.cmp
 import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
-import kotlin.native.HiddenFromObjC
 
 /**
  * The version of the UUID, denoting the generating algorithm.
@@ -86,7 +84,6 @@ public enum class Version(
         }
     }
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         out.append(name)
     }

@@ -27,7 +27,7 @@ class UuidTest {
 
     @Test
     fun testUuidDefault() {
-        val defaultUuid = Uuid.nil()
+        val defaultUuid = Uuid.default()
         val nilUuid = Uuid.nil()
 
         assertEquals(defaultUuid, nilUuid)

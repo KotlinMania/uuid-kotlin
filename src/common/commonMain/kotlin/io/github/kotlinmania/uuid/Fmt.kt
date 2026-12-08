@@ -1,5 +1,4 @@
 // port-lint: source fmt.rs
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.uuid
 
@@ -17,7 +16,6 @@ import io.github.kotlinmania.serdecore.de.Deserializer
 import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
 import io.github.kotlinmania.uuid.external.UuidReadableVisitor
-import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -49,7 +47,6 @@ public class Hyphenated internal constructor(
 
     public fun fmt(): String = toString()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "Hyphenated")
             .fieldWith { uuid.fmtDebug(it) }
@@ -118,26 +115,22 @@ public class Hyphenated internal constructor(
         /**
          * Parses a hyphenated UUID formatter from a string.
          */
-        @HiddenFromObjC
         public fun fromStr(input: String): Result<Hyphenated> = parse(input)
 
         /**
          * Parses a hyphenated UUID formatter from a string, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromStrRust(input: String): RustResult<Hyphenated, Error> = parseRust(input)
 
         /**
          * Parses a hyphenated UUID formatter.
          */
-        @HiddenFromObjC
         public fun parse(input: String): Result<Hyphenated> =
             parseRust(input).toKotlinResult()
 
         /**
          * Parses a hyphenated UUID formatter, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun parseRust(input: String): RustResult<Hyphenated, Error> =
             parseHyphenatedRust(input.encodeToByteArray())
                 .map { Hyphenated(Uuid.fromBytes(it)) }
@@ -184,7 +177,6 @@ public class Simple internal constructor(
 
     public fun fmt(): String = toString()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "Simple")
             .fieldWith { uuid.fmtDebug(it) }
@@ -253,26 +245,22 @@ public class Simple internal constructor(
         /**
          * Parses a simple UUID formatter from a string.
          */
-        @HiddenFromObjC
         public fun fromStr(input: String): Result<Simple> = parse(input)
 
         /**
          * Parses a simple UUID formatter from a string, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromStrRust(input: String): RustResult<Simple, Error> = parseRust(input)
 
         /**
          * Parses a simple UUID formatter.
          */
-        @HiddenFromObjC
         public fun parse(input: String): Result<Simple> =
             parseRust(input).toKotlinResult()
 
         /**
          * Parses a simple UUID formatter, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun parseRust(input: String): RustResult<Simple, Error> =
             parseSimpleRust(input.encodeToByteArray())
                 .map { Simple(Uuid.fromBytes(it)) }
@@ -319,7 +307,6 @@ public class Urn internal constructor(
 
     public fun fmt(): String = toString()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "Urn")
             .fieldWith { uuid.fmtDebug(it) }
@@ -388,26 +375,22 @@ public class Urn internal constructor(
         /**
          * Parses a URN UUID formatter from a string.
          */
-        @HiddenFromObjC
         public fun fromStr(input: String): Result<Urn> = parse(input)
 
         /**
          * Parses a URN UUID formatter from a string, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromStrRust(input: String): RustResult<Urn, Error> = parseRust(input)
 
         /**
          * Parses a URN UUID formatter.
          */
-        @HiddenFromObjC
         public fun parse(input: String): Result<Urn> =
             parseRust(input).toKotlinResult()
 
         /**
          * Parses a URN UUID formatter, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun parseRust(input: String): RustResult<Urn, Error> =
             parseUrnRust(input.encodeToByteArray())
                 .map { Urn(Uuid.fromBytes(it)) }
@@ -454,7 +437,6 @@ public class Braced internal constructor(
 
     public fun fmt(): String = toString()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "Braced")
             .fieldWith { uuid.fmtDebug(it) }
@@ -523,26 +505,22 @@ public class Braced internal constructor(
         /**
          * Parses a braced UUID formatter from a string.
          */
-        @HiddenFromObjC
         public fun fromStr(input: String): Result<Braced> = parse(input)
 
         /**
          * Parses a braced UUID formatter from a string, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromStrRust(input: String): RustResult<Braced, Error> = parseRust(input)
 
         /**
          * Parses a braced UUID formatter.
          */
-        @HiddenFromObjC
         public fun parse(input: String): Result<Braced> =
             parseRust(input).toKotlinResult()
 
         /**
          * Parses a braced UUID formatter, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun parseRust(input: String): RustResult<Braced, Error> =
             parseBracedRust(input.encodeToByteArray())
                 .map { Braced(Uuid.fromBytes(it)) }
@@ -705,5 +683,3 @@ internal fun formatUrn(src: ByteArray, buffer: ByteArray, upper: Boolean = false
 
 internal fun formatBraced(src: ByteArray, buffer: ByteArray, upper: Boolean = false): String =
     encodeBraced(src, buffer, upper)
-
-public typealias Err = Error

@@ -1,5 +1,4 @@
 // port-lint: source builder.rs
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.uuid
 
@@ -8,7 +7,6 @@ import io.github.kotlinmania.rustlang.core.clone.Clone
 import io.github.kotlinmania.rustlang.core.cmp.PartialEq
 import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
 import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
-import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -75,7 +73,6 @@ public class Builder(
      */
     public fun intoUuid(): Uuid = uuid
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "Builder")
             .fieldWith { uuid.fmtDebug(it) }
@@ -155,14 +152,12 @@ public class Builder(
         /**
          * Creates a `Builder` using the supplied byte slice.
          */
-        @HiddenFromObjC
         public fun fromSlice(b: ByteArray): Result<Builder> =
             fromSliceRust(b).toKotlinResult()
 
         /**
          * Creates a `Builder` using the supplied byte slice, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromSliceRust(b: ByteArray): RustResult<Builder, Error> =
             Uuid.fromSliceRust(b).map { Builder(it) }
 
@@ -174,14 +169,12 @@ public class Builder(
         /**
          * Creates a `Builder` using the supplied bytes in little endian order.
          */
-        @HiddenFromObjC
         public fun fromSliceLe(b: ByteArray): Result<Builder> =
             fromSliceLeRust(b).toKotlinResult()
 
         /**
          * Creates a `Builder` using the supplied bytes in little endian order, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromSliceLeRust(b: ByteArray): RustResult<Builder, Error> =
             Uuid.fromSliceLeRust(b).map { Builder(it) }
 
@@ -232,7 +225,6 @@ public class Builder(
         /**
          * Creates a `Builder` from a 128-bit [U128] value.
          */
-        @HiddenFromObjC
         public fun fromU128(value: U128): Builder = Builder(Uuid.fromU128(value))
 
         /**
@@ -243,7 +235,6 @@ public class Builder(
         /**
          * Creates a `Builder` from a 128-bit [U128] value in little-endian order.
          */
-        @HiddenFromObjC
         public fun fromU128Le(value: U128): Builder = Builder(Uuid.fromU128Le(value))
 
         /**

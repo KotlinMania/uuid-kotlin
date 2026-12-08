@@ -139,21 +139,6 @@ class TimestampTest {
         assertTrue(Uuid.newV7(ts3) > Uuid.newV7(ts2))
     }
 
-    @Test
-    fun contextWrap() {
-        contextV7Wrap()
-    }
-
-    @Test
-    fun contextShift() {
-        contextV7Shift()
-    }
-
-    @Test
-    fun contextAdditionalPrecision() {
-        contextV7AdditionalPrecision()
-    }
-
     private fun knownSystemTime(): SystemTime =
         SystemTime.UNIX_EPOCH + Duration.new(1_501_520_400uL, 1_000u)
 

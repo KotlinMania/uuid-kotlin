@@ -1,4 +1,3 @@
-@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
 
 package io.github.kotlinmania.uuid
 
@@ -19,7 +18,6 @@ import io.github.kotlinmania.serdecore.ser.Serialize
 import io.github.kotlinmania.serdecore.ser.Serializer
 import io.github.kotlinmania.uuid.external.UuidBytesVisitor
 import io.github.kotlinmania.uuid.external.UuidReadableVisitor
-import kotlin.native.HiddenFromObjC
 import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
@@ -148,7 +146,6 @@ public class Uuid private constructor(
     /**
      * Returns two 64-bit values containing the UUID value.
      */
-    @HiddenFromObjC
     public fun asU64Pair(): Pair<ULong, ULong> =
         readU64(0) to readU64(8)
 
@@ -160,7 +157,6 @@ public class Uuid private constructor(
     /**
      * Returns the 128-bit integer value in big-endian order as a (high, low) 64-bit word pair.
      */
-    @HiddenFromObjC
     public fun asU128(): Pair<ULong, ULong> = asU64Pair()
 
     /**
@@ -171,13 +167,11 @@ public class Uuid private constructor(
     /**
      * Returns the 128-bit [U128] integer value in big-endian order.
      */
-    @HiddenFromObjC
     public fun asU128Value(): U128 = U128(readU64(0), readU64(8))
 
     /**
      * Returns the 128-bit integer value in little-endian order as a (high, low) 64-bit word pair.
      */
-    @HiddenFromObjC
     public fun toU128Le(): Pair<ULong, ULong> {
         val low = readU64Le(bytes, 0)
         val high = readU64Le(bytes, 8)
@@ -192,7 +186,6 @@ public class Uuid private constructor(
     /**
      * Returns the 128-bit [U128] integer value in little-endian order.
      */
-    @HiddenFromObjC
     public fun toU128LeValue(): U128 = U128(readU64Le(bytes, 8), readU64Le(bytes, 0))
 
     /**
@@ -292,7 +285,6 @@ public class Uuid private constructor(
      */
     override fun asRef(): ByteArray = asBytes()
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         out.append(hyphenated().toString())
     }
@@ -451,7 +443,6 @@ public class Uuid private constructor(
         /**
          * Parses a UUID from a string of hexadecimal digits with optional hyphens, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun parseStrRust(input: String): RustResult<Uuid, Error> =
             parseUuidBytesRust(input.encodeToByteArray())
                 .map(::fromBytes)
@@ -470,27 +461,23 @@ public class Uuid private constructor(
         /**
          * Parses a UUID from a string of hexadecimal digits with optional hyphens.
          */
-        @HiddenFromObjC
         public fun tryParse(input: String): Result<Uuid> = tryParseRust(input).toKotlinResult()
 
         /**
          * Parses a UUID from a string of hexadecimal digits with optional hyphens, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun tryParseRust(input: String): RustResult<Uuid, Error> =
             tryParseAsciiRust(input.encodeToByteArray())
 
         /**
          * Parses a UUID from ASCII bytes containing hexadecimal digits with optional hyphens.
          */
-        @HiddenFromObjC
         public fun tryParseAscii(input: ByteArray): Result<Uuid> =
             tryParseAsciiRust(input).toKotlinResult()
 
         /**
          * Parses a UUID from ASCII bytes containing hexadecimal digits with optional hyphens, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun tryParseAsciiRust(input: ByteArray): RustResult<Uuid, Error> =
             when (val res = parseUuidBytesRust(input)) {
                 is RustResult.Ok -> RustResult.Ok(fromBytes(res.okValue()))
@@ -510,13 +497,11 @@ public class Uuid private constructor(
         /**
          * Attempts to create a UUID from a byte slice.
          */
-        @HiddenFromObjC
         public fun tryFrom(bytes: ByteArray): Result<Uuid> = fromSlice(bytes)
 
         /**
          * Attempts to create a UUID from a byte slice, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun tryFromRust(bytes: ByteArray): RustResult<Uuid, Error> = fromSliceRust(bytes)
 
         /**
@@ -572,14 +557,12 @@ public class Uuid private constructor(
         /**
          * Creates a UUID from a byte slice.
          */
-        @HiddenFromObjC
         public fun fromSlice(bytes: ByteArray): Result<Uuid> =
             fromSliceRust(bytes).toKotlinResult()
 
         /**
          * Creates a UUID from a byte slice, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromSliceRust(bytes: ByteArray): RustResult<Uuid, Error> =
             if (bytes.size == UUID_LENGTH) {
                 RustResult.Ok(fromBytes(bytes))
@@ -595,14 +578,12 @@ public class Uuid private constructor(
         /**
          * Creates a UUID from a byte slice in little-endian field order.
          */
-        @HiddenFromObjC
         public fun fromSliceLe(bytes: ByteArray): Result<Uuid> =
             fromSliceLeRust(bytes).toKotlinResult()
 
         /**
          * Creates a UUID from a byte slice in little-endian field order, returning a Rust [RustResult].
          */
-        @HiddenFromObjC
         public fun fromSliceLeRust(bytes: ByteArray): RustResult<Uuid, Error> =
             if (bytes.size == UUID_LENGTH) {
                 RustResult.Ok(fromBytesLe(bytes))
@@ -681,7 +662,6 @@ public class Uuid private constructor(
         /**
          * Creates a UUID from a 128-bit [U128] value.
          */
-        @HiddenFromObjC
         public fun fromU128(value: U128): Uuid = fromU64Pair(value.high, value.low)
 
         /**
@@ -697,7 +677,6 @@ public class Uuid private constructor(
         /**
          * Creates a UUID from a 128-bit [U128] value in little-endian order.
          */
-        @HiddenFromObjC
         public fun fromU128Le(value: U128): Uuid = fromU128Le(value.high, value.low)
 
         /**
@@ -781,7 +760,6 @@ public data class UuidFields(
         return result
     }
 
-    @HiddenFromObjC
     public fun fmtDebug(out: StringBuilder) {
         DebugTuple(out, "UuidFields")
             .field(d1)
