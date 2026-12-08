@@ -1,6 +1,9 @@
 // port-lint: tests parser.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.result.Result
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -120,6 +123,21 @@ class ParserTest {
     @Test
     fun testTryParseAsciiNonUtf8() {
         assertTrue(Uuid.tryParseAscii("67e55044-10b1-426f-9247-bb680e5\u0000e0c8".encodeToByteArray()).isFailure)
+    }
+
+    @Test
+    fun testHexTablesAndRustResultParsers() {
+        assertEquals(0x0au.toUByte(), HEX_TABLE['a'.code])
+        assertEquals(0x0au.toUByte(), HEX_TABLE['A'.code])
+        assertEquals(0xffu.toUByte(), HEX_TABLE['g'.code])
+        assertEquals(0xa0u.toUByte(), SHL4_TABLE[0x0a])
+
+        val okSimple: Result<ByteArray, InvalidUuid> =
+            parseSimpleRust("67e5504410b1426f9247bb680e5fe0c8".encodeToByteArray())
+        assertTrue(okSimple.isOk())
+        assertTrue(parseHyphenatedRust("67e55044-10b1-426f-9247-bb680e5fe0cz".encodeToByteArray()).isErr())
+        assertTrue(fromStrRust("67e55044-10b1-426f-9247-bb680e5fe0c8").isOk())
+        assertTrue(tryFromRust("urn:uuid:67e55044-10b1-426f-9247-bb680e5fe0c8").isOk())
     }
 
     private fun assertParseError(

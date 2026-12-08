@@ -1,7 +1,14 @@
 // port-lint: source v7.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.uuid
 
-import kotlin.random.Random
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.num.overflowingShl
+import io.github.kotlinmania.rustlang.core.num.overflowingShr
+import io.github.kotlinmania.rustlang.core.num.saturatingAdd
+import io.github.kotlinmania.rustlang.core.num.saturatingMul
+import io.github.kotlinmania.rustlang.core.num.saturatingSub
 
 /**
  * Creates a new version 7 UUID using the current time value.
@@ -14,36 +21,22 @@ public fun Uuid.Companion.nowV7(): Uuid =
  */
 public fun Uuid.Companion.newV7(ts: Timestamp): Uuid {
     val (secs, nanos) = ts.toUnix()
-    val millis = (secs * 1000uL) + (nanos.toULong() / 1_000_000uL)
+    val millis = secs.saturatingMul(1000uL).saturatingAdd(nanos.toULong() / 1_000_000uL)
 
-    val raw = Random.nextBytes(10)
-    var (counter, counterBits) = ts.counter()
-    var cBits = counterBits.toInt()
+    var counterAndRandom = Rng.u128Value()
+    var (counter, counterBitsByte) = ts.counter128()
+    check(counterBitsByte <= 128u)
+    var counterBits = counterBitsByte.toUInt()
 
-    if (cBits > 12) {
-        val lowBits = cBits - 12
-        val mask = (1uL shl lowBits) - 1uL
-        val high12 = (counter shr lowBits) and 0x0FFFuL
-        val low = counter and mask
-        counter = (high12 shl (lowBits + 2)) or low
-        cBits += 2
+    if (counterBits > 12u) {
+        val mask = U128.MAX_VALUE shl (counterBits - 12u).toInt()
+        counter = (counter and mask.inv()) or ((counter and mask) shl 2)
+        counterBits += 2u
     }
 
-    if (cBits > 0) {
-        var top64 = 0uL
-        for (i in 0 until 8) {
-            top64 = (top64 shl 8) or (raw[i].toLong() and 0xFF).toULong()
-        }
+    counterAndRandom = counterAndRandom and U128.MAX_VALUE.overflowingShr(counterBits).first
+    counterAndRandom = counterAndRandom or counter.overflowingShl(128u.saturatingSub(counterBits)).first
 
-        val shift = 64 - cBits
-        val mask = if (shift >= 64) 0uL else (ULong.MAX_VALUE shr cBits)
-        top64 = (top64 and mask) or (counter shl shift)
-
-        for (i in 0 until 8) {
-            val s = (7 - i) * 8
-            raw[i] = ((top64 shr s) and 0xFFuL).toByte()
-        }
-    }
-
-    return Builder.fromUnixTimestampMillis(millis, raw).intoUuid()
+    val randomAndCounterBytes = counterAndRandom.toBeBytes().asByteArray().copyOfRange(0, 10)
+    return Builder.fromUnixTimestampMillis(millis, randomAndCounterBytes).intoUuid()
 }

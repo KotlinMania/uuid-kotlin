@@ -1,12 +1,28 @@
 // port-lint: source builder.rs
+@file:OptIn(kotlin.experimental.ExperimentalObjCRefinement::class)
+
 package io.github.kotlinmania.uuid
+
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.PartialEq
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
+import kotlin.native.HiddenFromObjC
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
 
 /**
  * A builder for creating a [Uuid].
  */
 public class Builder(
     private var uuid: Uuid,
-) {
+) : Clone<Builder>,
+    PartialEq<Builder>,
+    RefUnwindSafe {
+    override fun clone(): Builder = Builder(uuid.clone())
+
+    override fun eq(other: Builder): Boolean = uuid.eq(other.uuid)
+
     /**
      * Specifies the variant of the UUID.
      */
@@ -58,6 +74,15 @@ public class Builder(
      * Convert the builder into a [Uuid].
      */
     public fun intoUuid(): Uuid = uuid
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugTuple(out, "Builder")
+            .fieldWith { uuid.fmtDebug(it) }
+            .finish()
+    }
+
+    public fun debugString(): String = buildString { fmtDebug(this) }
 
     override fun equals(other: Any?): Boolean =
         other is Builder && uuid == other.uuid
@@ -130,18 +155,40 @@ public class Builder(
         /**
          * Creates a `Builder` using the supplied byte slice.
          */
+        @HiddenFromObjC
         public fun fromSlice(b: ByteArray): Result<Builder> =
-            Uuid.fromSlice(b).map { Builder(it) }
+            fromSliceRust(b).toKotlinResult()
+
+        /**
+         * Creates a `Builder` using the supplied byte slice, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromSliceRust(b: ByteArray): RustResult<Builder, Error> =
+            Uuid.fromSliceRust(b).map { Builder(it) }
+
+        /**
+         * Creates a `Builder` using the supplied byte slice, returning null if length is not 16.
+         */
+        public fun fromSliceOrNull(b: ByteArray): Builder? = fromSlice(b).getOrNull()
 
         /**
          * Creates a `Builder` using the supplied bytes in little endian order.
          */
+        @HiddenFromObjC
         public fun fromSliceLe(b: ByteArray): Result<Builder> =
-            if (b.size == 16) {
-                Result.success(fromBytesLe(b))
-            } else {
-                Result.failure(Error(ErrorKind.ParseByteLength(b.size)))
-            }
+            fromSliceLeRust(b).toKotlinResult()
+
+        /**
+         * Creates a `Builder` using the supplied bytes in little endian order, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromSliceLeRust(b: ByteArray): RustResult<Builder, Error> =
+            Uuid.fromSliceLeRust(b).map { Builder(it) }
+
+        /**
+         * Creates a `Builder` using the supplied little-endian byte slice, returning null if length is not 16.
+         */
+        public fun fromSliceLeOrNull(b: ByteArray): Builder? = fromSliceLe(b).getOrNull()
 
         /**
          * Creates a `Builder` from four field values.
@@ -183,9 +230,21 @@ public class Builder(
         public fun fromU128(high: ULong, low: ULong): Builder = Builder(Uuid.fromU128(high, low))
 
         /**
+         * Creates a `Builder` from a 128-bit [U128] value.
+         */
+        @HiddenFromObjC
+        public fun fromU128(value: U128): Builder = Builder(Uuid.fromU128(value))
+
+        /**
          * Creates a `Builder` from a 128-bit value in little-endian order.
          */
         public fun fromU128Le(high: ULong, low: ULong): Builder = Builder(Uuid.fromU128Le(high, low))
+
+        /**
+         * Creates a `Builder` from a 128-bit [U128] value in little-endian order.
+         */
+        @HiddenFromObjC
+        public fun fromU128Le(value: U128): Builder = Builder(Uuid.fromU128Le(value))
 
         /**
          * Creates a `Builder` using the supplied bytes reference.

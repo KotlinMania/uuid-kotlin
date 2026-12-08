@@ -2,6 +2,16 @@
 
 package io.github.kotlinmania.uuid
 
+import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.clone.Clone
+import io.github.kotlinmania.rustlang.core.cmp.Ord
+import io.github.kotlinmania.rustlang.core.cmp.Ordering
+import io.github.kotlinmania.rustlang.core.cmp.cmp
+import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.default.Default
+import io.github.kotlinmania.rustlang.core.fmt.DebugTuple
+import io.github.kotlinmania.rustlang.core.num.swapBytes
+import io.github.kotlinmania.rustlang.core.panic.unwindsafe.RefUnwindSafe
 import io.github.kotlinmania.serde.SerdeResult
 import io.github.kotlinmania.serdecore.de.Deserialize
 import io.github.kotlinmania.serdecore.de.Deserializer
@@ -10,6 +20,15 @@ import io.github.kotlinmania.serdecore.ser.Serializer
 import io.github.kotlinmania.uuid.external.UuidBytesVisitor
 import io.github.kotlinmania.uuid.external.UuidReadableVisitor
 import kotlin.native.HiddenFromObjC
+import io.github.kotlinmania.rustlang.core.result.Result as RustResult
+
+/**
+ * Two 64-bit unsigned words representing a 128-bit UUID value.
+ */
+public data class UuidU64Pair(
+    public val high: ULong,
+    public val low: ULong,
+)
 
 /**
  * A Universally Unique Identifier.
@@ -17,7 +36,13 @@ import kotlin.native.HiddenFromObjC
 public class Uuid private constructor(
     private val bytes: ByteArray,
 ) : Comparable<Uuid>,
+    Clone<Uuid>,
+    AsRef<ByteArray>,
+    Ord<Uuid>,
+    RefUnwindSafe,
     Serialize {
+    override fun clone(): Uuid = fromBytes(bytes)
+
     /**
      * Returns the variant of the UUID structure.
      */
@@ -123,22 +148,52 @@ public class Uuid private constructor(
     /**
      * Returns two 64-bit values containing the UUID value.
      */
+    @HiddenFromObjC
     public fun asU64Pair(): Pair<ULong, ULong> =
         readU64(0) to readU64(8)
 
     /**
+     * Returns two 64-bit values containing the UUID value as a [UuidU64Pair].
+     */
+    public fun u64Pair(): UuidU64Pair = UuidU64Pair(readU64(0), readU64(8))
+
+    /**
      * Returns the 128-bit integer value in big-endian order as a (high, low) 64-bit word pair.
      */
+    @HiddenFromObjC
     public fun asU128(): Pair<ULong, ULong> = asU64Pair()
+
+    /**
+     * Returns the 128-bit integer value in big-endian order as a [UuidU64Pair].
+     */
+    public fun u128Words(): UuidU64Pair = u64Pair()
+
+    /**
+     * Returns the 128-bit [U128] integer value in big-endian order.
+     */
+    @HiddenFromObjC
+    public fun asU128Value(): U128 = U128(readU64(0), readU64(8))
 
     /**
      * Returns the 128-bit integer value in little-endian order as a (high, low) 64-bit word pair.
      */
+    @HiddenFromObjC
     public fun toU128Le(): Pair<ULong, ULong> {
         val low = readU64Le(bytes, 0)
         val high = readU64Le(bytes, 8)
         return high to low
     }
+
+    /**
+     * Returns the 128-bit integer value in little-endian order as a [UuidU64Pair].
+     */
+    public fun u128LeWords(): UuidU64Pair = UuidU64Pair(readU64Le(bytes, 8), readU64Le(bytes, 0))
+
+    /**
+     * Returns the 128-bit [U128] integer value in little-endian order.
+     */
+    @HiddenFromObjC
+    public fun toU128LeValue(): U128 = U128(readU64Le(bytes, 8), readU64Le(bytes, 0))
 
     /**
      * Returns a copy of the 16 octets containing the UUID value.
@@ -200,7 +255,32 @@ public class Uuid private constructor(
     /**
      * Compares two UUIDs for equality.
      */
-    public fun eq(other: Uuid): Boolean = this == other
+    override fun eq(other: Uuid): Boolean = this == other
+
+    override fun cmp(other: Uuid): Ordering {
+        for (i in bytes.indices) {
+            val ord = bytes[i].toUByte().cmp(other.bytes[i].toUByte())
+            if (ord != Ordering.Equal) return ord
+        }
+        return Ordering.Equal
+    }
+
+    override fun partialCmp(other: Uuid): Ordering = cmp(other)
+
+    override fun max(other: Uuid): Uuid =
+        if (cmp(other) == Ordering.Greater) this else other
+
+    override fun min(other: Uuid): Uuid =
+        if (cmp(other) == Ordering.Greater) other else this
+
+    override fun clamp(min: Uuid, max: Uuid): Uuid {
+        require(min <= max) { "min must be less than or equal to max" }
+        return when {
+            this < min -> min
+            this > max -> max
+            else -> this
+        }
+    }
 
     /**
      * Computes the hash code of the UUID.
@@ -210,7 +290,14 @@ public class Uuid private constructor(
     /**
      * Returns the UUID byte slice.
      */
-    public fun asRef(): ByteArray = asBytes()
+    override fun asRef(): ByteArray = asBytes()
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        out.append(hyphenated().toString())
+    }
+
+    public fun debugString(): String = hyphenated().toString()
 
     override fun hashCode(): Int = bytes.contentHashCode()
 
@@ -239,7 +326,9 @@ public class Uuid private constructor(
         return value
     }
 
-    public companion object : Deserialize<Uuid> {
+    public companion object :
+        Deserialize<Uuid>,
+        Default<Uuid> {
         /**
          * The nil UUID, with all bits set to zero.
          */
@@ -354,33 +443,64 @@ public class Uuid private constructor(
          * Parses a UUID from a string of hexadecimal digits with optional hyphens.
          */
         public fun parseStr(input: String): Uuid =
-            parseUuidBytes(input.encodeToByteArray()).fold(
-                onSuccess = { fromBytes(it) },
-                onFailure = { failure ->
-                    throw if (failure is InvalidUuid) failure.intoErr() else failure
-                },
-            )
+            when (val res = parseStrRust(input)) {
+                is RustResult.Ok -> res.okValue()
+                is RustResult.Err -> throw res.errValue()
+            }
+
+        /**
+         * Parses a UUID from a string of hexadecimal digits with optional hyphens, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun parseStrRust(input: String): RustResult<Uuid, Error> =
+            parseUuidBytesRust(input.encodeToByteArray())
+                .map(::fromBytes)
+                .mapErr(InvalidUuid::intoErr)
+
+        /**
+         * Parses a UUID from a string, returning null on invalid input.
+         */
+        public fun tryParseOrNull(input: String): Uuid? = tryParse(input).getOrNull()
+
+        /**
+         * Parses a UUID from ASCII bytes, returning null on invalid input.
+         */
+        public fun tryParseAsciiOrNull(input: ByteArray): Uuid? = tryParseAscii(input).getOrNull()
 
         /**
          * Parses a UUID from a string of hexadecimal digits with optional hyphens.
          */
         @HiddenFromObjC
-        public fun tryParse(input: String): Result<Uuid> = tryParseAscii(input.encodeToByteArray())
+        public fun tryParse(input: String): Result<Uuid> = tryParseRust(input).toKotlinResult()
+
+        /**
+         * Parses a UUID from a string of hexadecimal digits with optional hyphens, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun tryParseRust(input: String): RustResult<Uuid, Error> =
+            tryParseAsciiRust(input.encodeToByteArray())
 
         /**
          * Parses a UUID from ASCII bytes containing hexadecimal digits with optional hyphens.
          */
         @HiddenFromObjC
         public fun tryParseAscii(input: ByteArray): Result<Uuid> =
-            parseUuidBytes(input).fold(
-                onSuccess = { Result.success(fromBytes(it)) },
-                onFailure = { Result.failure(Error(ErrorKind.ParseOther)) },
-            )
+            tryParseAsciiRust(input).toKotlinResult()
+
+        /**
+         * Parses a UUID from ASCII bytes containing hexadecimal digits with optional hyphens, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun tryParseAsciiRust(input: ByteArray): RustResult<Uuid, Error> =
+            when (val res = parseUuidBytesRust(input)) {
+                is RustResult.Ok -> RustResult.Ok(fromBytes(res.okValue()))
+                is RustResult.Err -> RustResult.Err(Error(ErrorKind.ParseOther))
+            }
 
         /**
          * Returns the default nil UUID.
          */
-        public fun default(): Uuid = NIL
+        override fun default(): Uuid = NIL
 
         /**
          * Creates a UUID from 16 bytes.
@@ -392,6 +512,12 @@ public class Uuid private constructor(
          */
         @HiddenFromObjC
         public fun tryFrom(bytes: ByteArray): Result<Uuid> = fromSlice(bytes)
+
+        /**
+         * Attempts to create a UUID from a byte slice, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun tryFromRust(bytes: ByteArray): RustResult<Uuid, Error> = fromSliceRust(bytes)
 
         /**
          * Constructs a UUID from 16 bytes.
@@ -410,6 +536,11 @@ public class Uuid private constructor(
             require(bytes.size == UUID_LENGTH) { "expected 16 bytes, found ${bytes.size}" }
             return Uuid(bytes.copyOf())
         }
+
+        /**
+         * Creates a UUID from a 16-byte array reference.
+         */
+        public fun fromBytesRef(bytes: ByteArray): Uuid = fromBytes(bytes)
 
         /**
          * Creates a UUID from 16 bytes in little-endian field order.
@@ -443,11 +574,46 @@ public class Uuid private constructor(
          */
         @HiddenFromObjC
         public fun fromSlice(bytes: ByteArray): Result<Uuid> =
+            fromSliceRust(bytes).toKotlinResult()
+
+        /**
+         * Creates a UUID from a byte slice, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromSliceRust(bytes: ByteArray): RustResult<Uuid, Error> =
             if (bytes.size == UUID_LENGTH) {
-                Result.success(fromBytes(bytes))
+                RustResult.Ok(fromBytes(bytes))
             } else {
-                Result.failure(Error(ErrorKind.ParseByteLength(bytes.size)))
+                RustResult.Err(Error(ErrorKind.ParseByteLength(bytes.size)))
             }
+
+        /**
+         * Creates a UUID from a byte slice, returning null if length is not 16.
+         */
+        public fun fromSliceOrNull(bytes: ByteArray): Uuid? = fromSlice(bytes).getOrNull()
+
+        /**
+         * Creates a UUID from a byte slice in little-endian field order.
+         */
+        @HiddenFromObjC
+        public fun fromSliceLe(bytes: ByteArray): Result<Uuid> =
+            fromSliceLeRust(bytes).toKotlinResult()
+
+        /**
+         * Creates a UUID from a byte slice in little-endian field order, returning a Rust [RustResult].
+         */
+        @HiddenFromObjC
+        public fun fromSliceLeRust(bytes: ByteArray): RustResult<Uuid, Error> =
+            if (bytes.size == UUID_LENGTH) {
+                RustResult.Ok(fromBytesLe(bytes))
+            } else {
+                RustResult.Err(Error(ErrorKind.ParseByteLength(bytes.size)))
+            }
+
+        /**
+         * Creates a UUID from a little-endian byte slice, returning null if length is not 16.
+         */
+        public fun fromSliceLeOrNull(bytes: ByteArray): Uuid? = fromSliceLe(bytes).getOrNull()
 
         /**
          * Creates a UUID from its four field values.
@@ -491,9 +657,9 @@ public class Uuid private constructor(
             d4: ByteArray,
         ): Uuid =
             fromFields(
-                d1.reverseBytes(),
-                d2.reverseBytes(),
-                d3.reverseBytes(),
+                d1.swapBytes(),
+                d2.swapBytes(),
+                d3.swapBytes(),
                 d4,
             )
 
@@ -513,6 +679,12 @@ public class Uuid private constructor(
         public fun fromU128(high: ULong, low: ULong): Uuid = fromU64Pair(high, low)
 
         /**
+         * Creates a UUID from a 128-bit [U128] value.
+         */
+        @HiddenFromObjC
+        public fun fromU128(value: U128): Uuid = fromU64Pair(value.high, value.low)
+
+        /**
          * Creates a UUID from a 128-bit value in little-endian order.
          */
         public fun fromU128Le(high: ULong, low: ULong): Uuid {
@@ -523,14 +695,20 @@ public class Uuid private constructor(
         }
 
         /**
+         * Creates a UUID from a 128-bit [U128] value in little-endian order.
+         */
+        @HiddenFromObjC
+        public fun fromU128Le(value: U128): Uuid = fromU128Le(value.high, value.low)
+
+        /**
          * Returns the nil UUID.
          */
-        public fun nil(): Uuid = fromBytes(ByteArray(UUID_LENGTH))
+        public fun nil(): Uuid = fromU128(U128.MIN_VALUE)
 
         /**
          * Returns the max UUID.
          */
-        public fun max(): Uuid = fromBytes(ByteArray(UUID_LENGTH) { 0xff.toByte() })
+        public fun max(): Uuid = fromU128(U128.MAX_VALUE)
 
         /**
          * Returns a buffer long enough for any format adapter.
@@ -602,19 +780,18 @@ public data class UuidFields(
         result = 31 * result + d4.contentHashCode()
         return result
     }
+
+    @HiddenFromObjC
+    public fun fmtDebug(out: StringBuilder) {
+        DebugTuple(out, "UuidFields")
+            .field(d1)
+            .field(d2)
+            .field(d3)
+            .field(d4.contentToString())
+            .finish()
+    }
 }
 
 private const val UUID_LENGTH = 16
-
-private fun UInt.reverseBytes(): UInt =
-    ((this and 0x000000ffu) shl 24) or
-        ((this and 0x0000ff00u) shl 8) or
-        ((this and 0x00ff0000u) shr 8) or
-        ((this and 0xff000000u) shr 24)
-
-private fun UShort.reverseBytes(): UShort {
-    val value = toUInt()
-    return (((value and 0x00ffu) shl 8) or ((value and 0xff00u) shr 8)).toUShort()
-}
 
 public typealias Bytes = ByteArray

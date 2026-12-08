@@ -3,6 +3,8 @@ package io.github.kotlinmania.uuid
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import io.github.kotlinmania.rustlang.core.error.Error as StdError
 
 class ErrorTest {
     @Test
@@ -50,5 +52,16 @@ class ErrorTest {
 
         assertEquals("invalid group length in group 0: expected 8, found 9", braced.toString())
         assertEquals("invalid group length in group 0: expected 8, found 9", urn.toString())
+    }
+
+    @Test
+    fun errorImplementsRustStdErrorAndDebugFormatting() {
+        val invalid = InvalidUuid("67e5504410b1426f9247bb680e5fe0c".encodeToByteArray())
+        assertTrue(invalid.eq(invalid.clone()))
+        val error = invalid.intoErr()
+        val stdErr: StdError = error
+        assertEquals(error.toString(), stdErr.description())
+        assertTrue(error.eq(error.clone()))
+        assertEquals("Error(ParseSimpleLength { len: 31 })", error.debugString())
     }
 }

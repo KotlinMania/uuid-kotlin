@@ -1,73 +1,78 @@
 // port-lint: source md5.rs
+@file:OptIn(ExperimentalUnsignedTypes::class)
+
 package io.github.kotlinmania.uuid
+
+import io.github.kotlinmania.rustlang.core.num.rotateLeft
+import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 
 internal object Md5 {
     private val S =
-        intArrayOf(
-            7,
-            12,
-            17,
-            22,
-            7,
-            12,
-            17,
-            22,
-            7,
-            12,
-            17,
-            22,
-            7,
-            12,
-            17,
-            22,
-            5,
-            9,
-            14,
-            20,
-            5,
-            9,
-            14,
-            20,
-            5,
-            9,
-            14,
-            20,
-            5,
-            9,
-            14,
-            20,
-            4,
-            11,
-            16,
-            23,
-            4,
-            11,
-            16,
-            23,
-            4,
-            11,
-            16,
-            23,
-            4,
-            11,
-            16,
-            23,
-            6,
-            10,
-            15,
-            21,
-            6,
-            10,
-            15,
-            21,
-            6,
-            10,
-            15,
-            21,
-            6,
-            10,
-            15,
-            21,
+        uintArrayOf(
+            7u,
+            12u,
+            17u,
+            22u,
+            7u,
+            12u,
+            17u,
+            22u,
+            7u,
+            12u,
+            17u,
+            22u,
+            7u,
+            12u,
+            17u,
+            22u,
+            5u,
+            9u,
+            14u,
+            20u,
+            5u,
+            9u,
+            14u,
+            20u,
+            5u,
+            9u,
+            14u,
+            20u,
+            5u,
+            9u,
+            14u,
+            20u,
+            4u,
+            11u,
+            16u,
+            23u,
+            4u,
+            11u,
+            16u,
+            23u,
+            4u,
+            11u,
+            16u,
+            23u,
+            4u,
+            11u,
+            16u,
+            23u,
+            6u,
+            10u,
+            15u,
+            21u,
+            6u,
+            10u,
+            15u,
+            21u,
+            6u,
+            10u,
+            15u,
+            21u,
+            6u,
+            10u,
+            15u,
+            21u,
         )
 
     private val K =
@@ -136,14 +141,21 @@ internal object Md5 {
                 val temp = d
                 d = c
                 c = b
-                b = b + (a + f + K[i] + m[g]).rotateLeft(S[i])
+                b =
+                    b.wrappingAdd(
+                        a
+                            .wrappingAdd(f)
+                            .wrappingAdd(K[i])
+                            .wrappingAdd(m[g])
+                            .rotateLeft(S[i]),
+                    )
                 a = temp
             }
 
-            a0 += a
-            b0 += b
-            c0 += c
-            d0 += d
+            a0 = a0.wrappingAdd(a)
+            b0 = b0.wrappingAdd(b)
+            c0 = c0.wrappingAdd(c)
+            d0 = d0.wrappingAdd(d)
         }
 
         val result = ByteArray(16)
