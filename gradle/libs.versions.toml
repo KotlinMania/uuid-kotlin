@@ -49,7 +49,40 @@ uuid-commonMainApi = [
 ]
 uuid-commonMain = [
   "getrandom-kotlin",
+  "rust-lang-kotlin",
 ]
 uuid-commonTest = [
   "serde-test-kotlin",
+]
+uuid-kotlin-arbitrary-featureMain = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-borsh-featureTest = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-serde-featureTest = [
+  "rust-lang-kotlin",
+  "serde-test-kotlin",
+]
+uuid-kotlin-serde-featureMain = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-slog-featureMain = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-std-featureTest = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-rng-featureMain = [
+  "getrandom-kotlin",
+  "rust-lang-kotlin",
+]
+uuid-kotlin-v5-featureTest = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-v7-featureTest = [
+  "rust-lang-kotlin",
+]
+uuid-kotlin-v7-featureMain = [
+  "rust-lang-kotlin",
 ]
