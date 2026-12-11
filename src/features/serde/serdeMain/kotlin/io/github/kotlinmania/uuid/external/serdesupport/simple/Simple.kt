@@ -59,5 +59,5 @@ public fun <S> serialize(u: Uuid, serializer: S): Result<Ok, Error> where S : Se
  * [Uuid]: ../../struct.Uuid.html
  */
 public fun <D> deserialize(deserializer: D): Result<Uuid, Error> where D : Deserializer {
-    return Result.Ok<Uuid, Error>(fromUuid((when (val tryResult = Simple.deserialize(deserializer)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Uuid, Error>(tryResult.errValue()) })))
+    return Result.Ok<Uuid, Error>(fromUuid((when (val tryResult = Simple.deserialize(deserializer)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Uuid, Error>(tryResult.errValue()) })))
 }

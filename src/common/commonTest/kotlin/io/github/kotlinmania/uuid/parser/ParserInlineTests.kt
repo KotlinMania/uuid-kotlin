@@ -6,10 +6,6 @@ import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.builder.fromBytes
 import io.github.kotlinmania.uuid.builder.nil
 import io.github.kotlinmania.uuid.error.Error
-import io.github.kotlinmania.uuid.fmt.braced
-import io.github.kotlinmania.uuid.fmt.hyphenated
-import io.github.kotlinmania.uuid.fmt.simple
-import io.github.kotlinmania.uuid.fmt.urn
 import io.github.kotlinmania.uuid.new
 
 // [Uuid] parsing constructs and utilities.
@@ -75,7 +71,7 @@ public class ParserInlineTests {
     public fun testRoundtripDefault() {
         val uuidOrig = new()
         val origStr = uuidOrig.toString()
-        val uuidOut = Uuid.parseStr(origStr.asStr()).unwrap()
+        val uuidOut = Uuid.parseStr(origStr).unwrap()
         check(uuidOrig == uuidOut)
     }
 
@@ -83,7 +79,7 @@ public class ParserInlineTests {
     public fun testRoundtripHyphenated() {
         val uuidOrig = new()
         val origStr = uuidOrig.hyphenated().toString()
-        val uuidOut = Uuid.parseStr(origStr.asStr()).unwrap()
+        val uuidOut = Uuid.parseStr(origStr).unwrap()
         check(uuidOrig == uuidOut)
     }
 
@@ -91,7 +87,7 @@ public class ParserInlineTests {
     public fun testRoundtripSimple() {
         val uuidOrig = new()
         val origStr = uuidOrig.simple().toString()
-        val uuidOut = Uuid.parseStr(origStr.asStr()).unwrap()
+        val uuidOut = Uuid.parseStr(origStr).unwrap()
         check(uuidOrig == uuidOut)
     }
 
@@ -99,7 +95,7 @@ public class ParserInlineTests {
     public fun testRoundtripUrn() {
         val uuidOrig = new()
         val origStr = uuidOrig.urn().toString()
-        val uuidOut = Uuid.parseStr(origStr.asStr()).unwrap()
+        val uuidOut = Uuid.parseStr(origStr).unwrap()
         check(uuidOrig == uuidOut)
     }
 
@@ -107,7 +103,7 @@ public class ParserInlineTests {
     public fun testRoundtripBraced() {
         val uuidOrig = new()
         val origStr = uuidOrig.braced().toString()
-        val uuidOut = Uuid.parseStr(origStr.asStr()).unwrap()
+        val uuidOut = Uuid.parseStr(origStr).unwrap()
         check(uuidOrig == uuidOut)
     }
 

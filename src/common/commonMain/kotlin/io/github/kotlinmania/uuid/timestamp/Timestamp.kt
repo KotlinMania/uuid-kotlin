@@ -4,27 +4,19 @@
 package io.github.kotlinmania.uuid.timestamp
 
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.cmp.min
-import io.github.kotlinmania.rustlang.core.fmt.DebugStruct
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.rustlang.core.num.wrappingAdd
 import io.github.kotlinmania.rustlang.core.num.wrappingMul
 import io.github.kotlinmania.rustlang.core.num.wrappingSub
-import io.github.kotlinmania.rustlang.core.panic.unwindsafe.AssertUnwindSafe
-import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.rustlang.core.sync.Mutex
-import io.github.kotlinmania.rustlang.core.thread.LocalKey
-import io.github.kotlinmania.rustlang.core.time.Duration
-import io.github.kotlinmania.rustlang.core.time.SystemTime
-import io.github.kotlinmania.rustlang.core.time.UNIX_EPOCH
-import io.github.kotlinmania.stdsupport.*
 import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.builder.fromFields
-import io.github.kotlinmania.uuid.error.Error
-import io.github.kotlinmania.uuid.error.ErrorKind
 
 // Generating UUIDs from timestamps.
 //
@@ -75,6 +67,26 @@ public open class Timestamp(
 ) {
     public open fun clone(): Timestamp = Timestamp(seconds, subsecNanos, counter, usableCounterBits)
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Timestamp) return false
+        if (this.seconds != other.seconds) return false
+        if (this.subsecNanos != other.subsecNanos) return false
+        if (this.counter != other.counter) return false
+        if (this.usableCounterBits != other.usableCounterBits) return false
+        return true
+    }
+
+    override fun hashCode(): Int {
+        var result = this.seconds.hashCode()
+        result = 31 * result + this.subsecNanos.hashCode()
+        result = 31 * result + this.counter.hashCode()
+        result = 31 * result + this.usableCounterBits.hashCode()
+        return result
+    }
+
+    override fun toString(): String = "Timestamp(seconds=$seconds, subsecNanos=$subsecNanos, counter=$counter, usableCounterBits=$usableCounterBits)"
+
     /**
      * Get the value of the timestamp as the number of 100 nanosecond ticks since 00:00:00.00,
      * 15 October 1582 and a 14-bit counter, as used in versions 1 and 6 UUIDs.
@@ -100,50 +112,35 @@ public open class Timestamp(
     }
 
     public companion object {
-        public fun typeLayout(): TypeLayout<Timestamp> =
-            object : TypeLayout<Timestamp> {
-                override val alignBytes: Long = 16L
-                override val sizeBytes: Long = 48L
-                override fun readNative(addr: Long): Timestamp =
+        public val TYPE_LAYOUT: StructTypeLayout<Timestamp> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Timestamp",
+                    fields = listOf(
+                        FieldSpec("seconds", 8L, 8L),
+                        FieldSpec("subsecNanos", 4L, 4L),
+                        FieldSpec("counter", 16L, 16L),
+                        FieldSpec("usableCounterBits", 1L, 1L),
+                    ),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
                     Timestamp(
                         (PrimitiveLayouts.U64).readNative(addr),
                         (PrimitiveLayouts.U32).readNative(addr + 8L),
-                        (PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low })).readNative(addr + 16L),
+                        (PrimitiveLayouts.U128).readNative(addr + 16L),
                         (PrimitiveLayouts.U8).readNative(addr + 32L),
                     )
-                override fun writeNative(addr: Long, value: Timestamp) {
+                },
+                { addr, value ->
                     (PrimitiveLayouts.U64).writeNative(addr, value.seconds)
                     (PrimitiveLayouts.U32).writeNative(addr + 8L, value.subsecNanos)
-                    (PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low })).writeNative(addr + 16L, value.counter)
+                    (PrimitiveLayouts.U128).writeNative(addr + 16L, value.counter)
                     (PrimitiveLayouts.U8).writeNative(addr + 32L, value.usableCounterBits)
-                }
-                override fun readBytes(buf: ByteArray, offset: Int): Timestamp =
-                    Timestamp(
-                        (PrimitiveLayouts.U64).readBytes(buf, offset),
-                        (PrimitiveLayouts.U32).readBytes(buf, offset + 8),
-                        (PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low })).readBytes(buf, offset + 16),
-                        (PrimitiveLayouts.U8).readBytes(buf, offset + 32),
-                    )
-                override fun writeBytes(buf: ByteArray, offset: Int, value: Timestamp) {
-                    (PrimitiveLayouts.U64).writeBytes(buf, offset, value.seconds)
-                    (PrimitiveLayouts.U32).writeBytes(buf, offset + 8, value.subsecNanos)
-                    (PrimitiveLayouts.u128Layout(::U128, { it.high }, { it.low })).writeBytes(buf, offset + 16, value.counter)
-                    (PrimitiveLayouts.U8).writeBytes(buf, offset + 32, value.usableCounterBits)
-                }
-            }
+                },
+            )
 
-        /**
-         * Get a timestamp representing the current system time and up to a 128-bit counter.
-         *
-         * This method defers to the standard library's `SystemTime` type.
-         */
-        public fun now(context: ClockSequence<Any>): Timestamp {
-            val (seconds, subsecNanos) = io.github.kotlinmania.uuid.timestamp.now()
-            val (counter, seconds1, subsecNanos1) = context.generateTimestampSequence(seconds, subsecNanos)
-            val counter1 = counter.into()
-            val usableCounterBits = context.usableBits().toUByte()
-            return Timestamp(seconds = seconds1, subsecNanos = subsecNanos1, counter = counter1, usableCounterBits = usableCounterBits)
-        }
+        public fun typeLayout(): StructTypeLayout<Timestamp> = TYPE_LAYOUT
 
         /**
          * Construct a `Timestamp` from the number of 100 nanosecond ticks since 00:00:00.00,
@@ -168,7 +165,7 @@ public open class Timestamp(
         /**
          * Construct a `Timestamp` from a Unix timestamp and up to a 128-bit counter, as used in version 7 UUIDs.
          */
-        public fun fromUnix(context: ClockSequence<Any>, seconds: ULong, subsecNanos: UInt): Timestamp {
+        public fun fromUnix(context: ClockSequence<U128>, seconds: ULong, subsecNanos: UInt): Timestamp {
             val (counter, seconds1, subsecNanos1) = context.generateTimestampSequence(seconds, subsecNanos)
             val counter1 = counter.into()
             val usableCounterBits = context.usableBits().toUByte()
@@ -180,26 +177,7 @@ public open class Timestamp(
         public fun gregorianToUnix(ticks: ULong): Pair<ULong, UInt> = Pair(ticks.wrappingSub(UUID_TICKS_BETWEEN_EPOCHS) / 10000000uL, (ticks.wrappingSub(UUID_TICKS_BETWEEN_EPOCHS) % 10000000uL).toUInt() * 100u)
 
         public fun fromRfc4122(ticks: ULong, counter: UShort): Timestamp = Timestamp.fromGregorian(ticks, counter)
-
-        /**
-         * Perform the conversion.
-         *
-         * This method will fail if the system time is earlier than the Unix Epoch.
-         * On some platforms it may panic instead.
-         */
-        public fun tryFrom(st: SystemTime): Result<Timestamp, Error> {
-            val dur =
-                when (val tryResult = st.durationSince(UNIX_EPOCH).mapErr({
-                    Error(ErrorKind.InvalidSystemTime("unable to convert the system tie into a Unix timestamp"))
-                })) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Timestamp, Error>(tryResult.errValue()) }
-            return Result.Ok<Timestamp, Error>(Timestamp.fromUnixTime(dur.asSecs(), dur.subsecNanos(), U128(0x0uL, 0x0uL), 0u.toUByte()))
-        }
     }
-}
-
-public fun fromSystemTime(ts: Timestamp): SystemTime {
-    val (seconds, subsecNanos) = ts.toUnix()
-    return SystemTime.UNIX_EPOCH + Duration.new(seconds, subsecNanos)
 }
 
 public fun encodeGregorianTimestamp(ticks: ULong, counter: UShort, nodeId: UByteArray): Uuid {
@@ -270,11 +248,6 @@ public fun decodeUnixTimestampMillis(uuid: Uuid): ULong {
     return millis
 }
 
-internal fun now(): Pair<ULong, UInt> {
-    val dur = SystemTime.UNIX_EPOCH.elapsed().expect("Getting elapsed time since UNIX_EPOCH. If this fails, we've somehow violated causality")
-    return Pair(dur.asSecs(), dur.subsecNanos())
-}
-
 /**
  * A counter that can be used by versions 1 and 6 UUIDs to support
  * the uniqueness of timestamps.
@@ -313,7 +286,7 @@ public interface ClockSequence<Output> {
      * The number of usable bits is not expected to change between calls. An implementation of `ClockSequence` should
      * always return the same value from this method.
      */
-    public fun usableBits(typeLayoutOutput: TypeLayout<Output> = UnresolvedTypeLayout()): Int = min(128, sizeOf<Output>(typeLayoutT = typeLayoutOutput))
+    public fun usableBits(typeLayoutOutput: TypeLayout<Output> = NativeHandleTypeLayout()): Int = minOf(128, sizeOf<Output>(typeLayoutT = typeLayoutOutput))
 }
 
 /**
@@ -331,65 +304,29 @@ public interface ClockSequence<Output> {
 public open class NoContext : ClockSequence<UShort> {
     public open fun clone(): NoContext = NoContext()
 
+    override fun toString(): String = "NoContext()"
+
     public override fun generateSequence(seconds: ULong, subsecNanos: UInt): UShort = 0u.toUShort()
 
     public override fun usableBits(): Int = 0
 
     public companion object {
-        public fun typeLayout(): TypeLayout<NoContext> =
-            object : TypeLayout<NoContext> {
-                override val alignBytes: Long = 1L
-                override val sizeBytes: Long = 0L
-                override fun readNative(addr: Long): NoContext =
+        public val TYPE_LAYOUT: StructTypeLayout<NoContext> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "NoContext",
+                    fields = emptyList(),
+                    repr = ReprKind.RUST,
+                ),
+                { addr ->
                     NoContext()
-                override fun writeNative(addr: Long, value: NoContext) {
-                }
-                override fun readBytes(buf: ByteArray, offset: Int): NoContext =
-                    NoContext()
-                override fun writeBytes(buf: ByteArray, offset: Int, value: NoContext) {
-                }
-            }
+                },
+                { addr, value ->
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<NoContext> = TYPE_LAYOUT
 
         public fun default(): NoContext = NoContext()
     }
 }
-
-/**
- * A wrapper for a context that uses thread-local storage.
- */
-public open class ThreadLocalContext<C>(
-    public var value: LocalKey<C>,
-) : ClockSequence<Output> {
-    public var field0: LocalKey<C>
-        get() = value
-        set(v) {
-            value = v
-        }
-
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { DebugStruct(f, "ThreadLocalContext").finishNonExhaustive(); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-
-    public override fun generateSequence(seconds: ULong, subsecNanos: UInt): Output = this.value.with({ ctxt -> ctxt.generateSequence(seconds, subsecNanos) })
-
-    public override fun generateTimestampSequence(seconds: ULong, subsecNanos: UInt): Triple<Output, ULong, UInt> = this.value.with({ ctxt -> ctxt.generateTimestampSequence(seconds, subsecNanos) })
-
-    public override fun usableBits(): Int = this.value.with({ ctxt -> ctxt.usableBits() })
-
-    public companion object {
-        /**
-         * Wrap a thread-local container with a context.
-         */
-        public fun <C> new(localKey: LocalKey<C>): ThreadLocalContext<C> = ThreadLocalContext(localKey)
-    }
-}
-
-public fun <Output, C : ClockSequence<Output>> AssertUnwindSafe<C>.generateSequence(seconds: ULong, subsecNanos: UInt): Output = this.value.generateSequence(seconds, subsecNanos)
-
-public fun <Output, C : ClockSequence<Output>> AssertUnwindSafe<C>.generateTimestampSequence(seconds: ULong, subsecNanos: UInt): Triple<Output, ULong, UInt> = this.value.generateTimestampSequence(seconds, subsecNanos)
-
-public fun <Output, C : ClockSequence<Output>> AssertUnwindSafe<C>.usableBits(): Int = this.value.usableBits()
-
-public fun <Output, C : ClockSequence<Output>> Mutex<C>.generateSequence(seconds: ULong, subsecNanos: UInt): Output = this.lock().unwrapOrElse({ err -> err.intoInner() }).generateSequence(seconds, subsecNanos)
-
-public fun <Output, C : ClockSequence<Output>> Mutex<C>.generateTimestampSequence(seconds: ULong, subsecNanos: UInt): Triple<Output, ULong, UInt> = this.lock().unwrapOrElse({ err -> err.intoInner() }).generateTimestampSequence(seconds, subsecNanos)
-
-public fun <Output, C : ClockSequence<Output>> Mutex<C>.usableBits(): Int = this.lock().unwrapOrElse({ err -> err.intoInner() }).usableBits()

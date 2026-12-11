@@ -2,15 +2,15 @@
 
 package io.github.kotlinmania.uuid
 
-import io.github.kotlinmania.rustlang.alloc.alloc.Global
-import io.github.kotlinmania.rustlang.alloc.vec.Vec
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.get
-import io.github.kotlinmania.rustlang.core.result.Result
-import io.github.kotlinmania.uuid.builder.fromSlice
 import io.github.kotlinmania.uuid.builder.nil
-import io.github.kotlinmania.uuid.error.Error
 import io.github.kotlinmania.uuid.fmt.Urn
 import io.github.kotlinmania.uuid.timestamp.Timestamp
 import io.github.kotlinmania.uuid.timestamp.decodeGregorianTimestamp
@@ -28,10 +28,8 @@ import io.github.kotlinmania.uuid.timestamp.decodeUnixTimestampMillis
  *
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.result.Result
- * import std.result.result.Err
- * import std.result.result.Ok
  *
- * val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * println("${myUuid.urn()}")
  * return Result.Ok(Unit)
  * ```
@@ -59,10 +57,8 @@ import io.github.kotlinmania.uuid.timestamp.decodeUnixTimestampMillis
  *
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.result.Result
- * import std.result.result.Err
- * import std.result.result.Ok
  *
- * val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8" == myUuid.toString())
  * return Result.Ok(Unit)
  * ```
@@ -71,10 +67,8 @@ import io.github.kotlinmania.uuid.timestamp.decodeUnixTimestampMillis
  *
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.result.Result
- * import std.result.result.Err
- * import std.result.result.Ok
  *
- * val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check("urn:uuid:a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8" == myUuid.urn().toString())
  * return Result.Ok(Unit)
  * ```
@@ -114,6 +108,15 @@ public open class Uuid(
 
     public open fun clone(): Uuid = Uuid(value)
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Uuid) return false
+        if (!this.value.contentEquals(other.value)) return false
+        return true
+    }
+
+    override fun hashCode(): Int = this.value.contentHashCode()
+
     /**
      * Returns the variant of the UUID structure.
      *
@@ -127,10 +130,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val myUuid = when (val tryResult = Uuid.parseStr("02f09a3f-1624-3b1d-8409-44eff7708208")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val myUuid = when (val tryResult = Uuid.parseStr("02f09a3f-1624-3b1d-8409-44eff7708208")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(Variant.Rfc4122 == myUuid.getVariant())
      * return Result.Ok(Unit)
      * ```
@@ -166,10 +167,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val myUuid = when (val tryResult = Uuid.parseStr("02f09a3f-1624-3b1d-8409-44eff7708208")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val myUuid = when (val tryResult = Uuid.parseStr("02f09a3f-1624-3b1d-8409-44eff7708208")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(3 == myUuid.getVersionNum())
      * return Result.Ok(Unit)
      * ```
@@ -196,10 +195,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val myUuid = when (val tryResult = Uuid.parseStr("02f09a3f-1624-3b1d-8409-44eff7708208")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val myUuid = when (val tryResult = Uuid.parseStr("02f09a3f-1624-3b1d-8409-44eff7708208")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(Version.Md5 == myUuid.getVersion())
      * return Result.Ok(Unit)
      * ```
@@ -251,12 +248,10 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
      * val uuid = Uuid.nil()
      * check(uuid.asFields() == listOf(0, 0, 0, UByteArray(8) { 0u.toUByte() }))
-     * val uuid1 = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val uuid1 = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(uuid1.asFields() == listOf(0xa1a2a3a4, 0xb1b2, 0xc1c2, listOf(0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)))
      * return Result.Ok(Unit)
      * ```
@@ -282,10 +277,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(uuid.toFieldsLe() == listOf(0xa4a3a2a1, 0xb2b1, 0xc2c1, listOf(0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)))
      * return Result.Ok(Unit)
      * ```
@@ -307,10 +300,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(uuid.asU128() == U128(0xa1a2a3a4b1b2c1c2uL, 0xd1d2d3d4d5d6d7d8uL))
      * return Result.Ok(Unit)
      * ```
@@ -333,10 +324,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(uuid.toU128Le() == U128(0xd8d7d6d5d4d3d2d1uL, 0xc2c1b2b1a4a3a2a1uL))
      * return Result.Ok(Unit)
      * ```
@@ -354,10 +343,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(uuid.asU64Pair() == Pair(0xa1a2a3a4b1b2c1c2uL, 0xd1d2d3d4d5d6d7d8uL))
      * return Result.Ok(Unit)
      * ```
@@ -377,13 +364,15 @@ public open class Uuid(
      * ```kotlin
      * import io.github.kotlinmania.rustlang.std.ptr.eq
      *
-     * val localStorageL3C0 = AddressableArrayLocal.fromIntArray(intArrayOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8))
-     * var bytes1 by localStorageL3C0
-     * val uuid1 = Uuid.fromBytesRef(bytes1)
-     * val bytes2 = uuid1.encodeToByteArray().map { it.toUByte() }
-     * val uuid2 = Uuid.fromBytesRef(bytes2)
-     * check(uuid1 == uuid2)
-     * check(eq((constPtrFromRustCast(uuid2)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, (ConstPtr(localStorageL3C0.elementMutPtr(0).rawAddress)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
+     * withStackFrame { stackFrame ->
+     *     val localStorageL3C0 = (intArrayOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)).let { initSlice -> stackFrame.allocSlice(PrimitiveLayouts.I32, initSlice.size) { initSlice[it] } }
+     *     var bytes1 = localStorageL3C0
+     *     val uuid1 = Uuid.fromBytesRef(bytes1)
+     *     val bytes2 = uuid1.encodeToByteArray().map { it.toUByte() }
+     *     val uuid2 = Uuid.fromBytesRef(bytes2)
+     *     check(uuid1 == uuid2)
+     *     check(eq((constPtrFromRustCast(uuid2)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, (ConstPtr(localStorageL3C0.rawAddress)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
+     * }
      * ```
      */
     public open fun asBytes(): Bytes = this.value
@@ -415,10 +404,8 @@ public open class Uuid(
      *
      * ```kotlin
      * import io.github.kotlinmania.rustlang.core.result.Result
-     * import std.result.result.Err
-     * import std.result.result.Ok
      *
-     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+     * val uuid = when (val tryResult = Uuid.parseStr("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
      * check(uuid.toBytesLe() == (listOf(0xa4, 0xa3, 0xa2, 0xa1, 0xb2, 0xb1, 0xc2, 0xc1, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)))
      * return Result.Ok(Unit)
      * ```
@@ -494,36 +481,55 @@ public open class Uuid(
             else -> null
         }
 
-    public override fun hashCode(): Int {
-        var state = 0
-        state = 31 * state + (this.value).hashCode()
-        return state
-    }
-
     public override fun asRef(): Uuid = this
 
     public open fun asRefUByteSlice(): List<UByte> = this.value
 
     public companion object {
+        public val TYPE_LAYOUT: StructTypeLayout<Uuid> =
+            StructTypeLayout(
+                StructLayout.compute(
+                    name = "Uuid",
+                    fields = listOf(
+                        FieldSpec("value", 16L, 1L),
+                    ),
+                    repr = ReprKind.TRANSPARENT,
+                ),
+                { addr ->
+                    Uuid(
+                        (PrimitiveArrayLayouts.uByteArray(16)).readNative(addr),
+                    )
+                },
+                { addr, value ->
+                    (PrimitiveArrayLayouts.uByteArray(16)).writeNative(addr, value.value)
+                },
+            )
+
+        public fun typeLayout(): StructTypeLayout<Uuid> = TYPE_LAYOUT
+
         /**
          * UUID namespace for Domain Name System (DNS).
          */
-        public val NAMESPACE_DNS: Uuid = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
+        public val NAMESPACE_DNS: Uuid
+            get() = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x10, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
 
         /**
          * UUID namespace for ISO Object Identifiers (OIDs).
          */
-        public val NAMESPACE_OID: Uuid = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x12, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
+        public val NAMESPACE_OID: Uuid
+            get() = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x12, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
 
         /**
          * UUID namespace for Uniform Resource Locators (URLs).
          */
-        public val NAMESPACE_URL: Uuid = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
+        public val NAMESPACE_URL: Uuid
+            get() = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
 
         /**
          * UUID namespace for X.500 Distinguished Names (DNs).
          */
-        public val NAMESPACE_X500: Uuid = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x14, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
+        public val NAMESPACE_X500: Uuid
+            get() = Uuid(listOf(0x6b, 0xa7, 0xb8, 0x14, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8))
 
         /**
          * A buffer that can be used for `encode_ ...` calls, that is
@@ -541,7 +547,5 @@ public open class Uuid(
         public fun encodeBuffer(): UByteArray = UByteArray((Urn.LENGTH).toInt()) { 0u.toUByte() }
 
         public fun default(): Uuid = Uuid.nil()
-
-        public fun tryFrom(value: Vec<UByte, Global>): Result<Uuid, Error> = Uuid.fromSlice(value)
     }
 }

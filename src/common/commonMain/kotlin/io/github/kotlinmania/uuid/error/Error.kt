@@ -2,6 +2,7 @@
 package io.github.kotlinmania.uuid.error
 
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiHexdigit
+import io.github.kotlinmania.rustlang.core.fmt.Formatter
 import io.github.kotlinmania.rustlang.core.result.Result
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.fromUtf8
@@ -22,39 +23,44 @@ public open class Error(
 
     public open fun clone(): Error = Error(value)
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is Error) return false
+        if (this.value != other.value) return false
+        return true
+    }
+
+    override fun hashCode(): Int = this.value.hashCode()
+
     // NOTE: This impl is part of the public API. Breaking changes to it should be carefully considered
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+    public open fun fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
         when (val matchVal = this.value) {
             is ErrorKind.ParseChar -> {
                 val character = matchVal.character
                 val index = matchVal.index
-                run { f.append("invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `$character` at $index"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+                f.writeStr("invalid character: expected an optional prefix of `urn:uuid:` followed by [0-9a-fA-F-], found `$character` at $index")
             }
             is ErrorKind.ParseSimpleLength -> {
                 val len = matchVal.len
-                run { f.append("invalid length: expected length 32 for simple format, found $len"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+                f.writeStr("invalid length: expected length 32 for simple format, found $len")
             }
             is ErrorKind.ParseByteLength -> {
                 val len1 = matchVal.len
-                run { f.append("invalid length: expected 16 bytes, found $len1"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+                f.writeStr("invalid length: expected 16 bytes, found $len1")
             }
             is ErrorKind.ParseGroupCount -> {
                 val count = matchVal.count
-                run { f.append("invalid group count: expected 5, found $count"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+                f.writeStr("invalid group count: expected 5, found $count")
             }
             is ErrorKind.ParseGroupLength -> {
                 val group = matchVal.group
                 val len2 = matchVal.len
                 val expected = listOf(8, 4, 4, 4, 12)[group]
-                run { f.append("invalid group length in group $group: expected $expected, found $len2"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+                f.writeStr("invalid group length in group $group: expected $expected, found $len2")
             }
-            ErrorKind.ParseInvalidUTF8 -> run { f.append("non-UTF8 input"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-            ErrorKind.Nil -> run { f.append("the UUID is nil"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-            ErrorKind.ParseOther -> run { f.append("failed to parse a UUID"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-            is ErrorKind.InvalidSystemTime -> {
-                val (e) = matchVal
-                run { f.append("the system timestamp is invalid: $e"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-            }
+            ErrorKind.ParseInvalidUTF8 -> f.writeStr("non-UTF8 input")
+            ErrorKind.Nil -> f.writeStr("the UUID is nil")
+            ErrorKind.ParseOther -> f.writeStr("failed to parse a UUID")
         }
 
     public companion object
@@ -66,45 +72,61 @@ public sealed class ErrorKind {
      *
      * [Uuid]: ../struct.Uuid.html
      */
-    public data class ParseChar(public var character: Char, public var index: Int) : ErrorKind()
+    public data class ParseChar(
+        public var character: Char,
+        public var index: Int,
+    ) : ErrorKind()
+
     /**
      * A simple [Uuid] didn't contain 32 characters.
      *
      * [Uuid]: ../struct.Uuid.html
      */
-    public data class ParseSimpleLength(public var len: Int) : ErrorKind()
+    public data class ParseSimpleLength(
+        public var len: Int,
+    ) : ErrorKind()
+
     /**
      * A byte array didn't contain 16 bytes
      */
-    public data class ParseByteLength(public var len: Int) : ErrorKind()
+    public data class ParseByteLength(
+        public var len: Int,
+    ) : ErrorKind()
+
     /**
      * A hyphenated [Uuid] didn't contain 5 groups
      *
      * [Uuid]: ../struct.Uuid.html
      */
-    public data class ParseGroupCount(public var count: Int) : ErrorKind()
+    public data class ParseGroupCount(
+        public var count: Int,
+    ) : ErrorKind()
+
     /**
      * A hyphenated [Uuid] had a group that wasn't the right length
      *
      * [Uuid]: ../struct.Uuid.html
      */
-    public data class ParseGroupLength(public var group: Int, public var len: Int, public var index: Int) : ErrorKind()
+    public data class ParseGroupLength(
+        public var group: Int,
+        public var len: Int,
+        public var index: Int,
+    ) : ErrorKind()
+
     /**
      * The input was not a valid UTF8 string
      */
     public data object ParseInvalidUTF8 : ErrorKind()
+
     /**
      * Some other parsing error occurred.
      */
     public data object ParseOther : ErrorKind()
+
     /**
      * The UUID is nil.
      */
     public data object Nil : ErrorKind()
-    /**
-     * A system time was invalid.
-     */
-    public data class InvalidSystemTime(public var value: String) : ErrorKind()
 
     public fun rustEquals(other: ErrorKind): Boolean = this == other
 }
@@ -129,6 +151,17 @@ public open class InvalidUuid(
 
     public open fun clone(): InvalidUuid = InvalidUuid(value)
 
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is InvalidUuid) return false
+        if (this.value != other.value) return false
+        return true
+    }
+
+    override fun hashCode(): Int = this.value.hashCode()
+
+    override fun toString(): String = "InvalidUuid(value=$value)"
+
     /**
      * Converts the lightweight error type into detailed diagnostics.
      */
@@ -137,10 +170,10 @@ public open class InvalidUuid(
         val inputStr =
             run {
                 val matchVal = fromUtf8(this.value)
-                when (matchVal) { is Result.Ok -> {
+                when (matchVal) { is Result.Ok<*, *> -> {
                     val s = matchVal.okValue()
                     s
-                }; is Result.Err -> {
+                }; is Result.Err<*, *> -> {
                     return Error(ErrorKind.ParseInvalidUTF8)
                 } }
             }

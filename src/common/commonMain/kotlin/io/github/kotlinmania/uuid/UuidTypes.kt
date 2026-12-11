@@ -29,38 +29,47 @@ public sealed class Version(
      * The "nil" (all zeros) UUID.
      */
     public data object Nil : Version(0u.toUByte())
+
     /**
      * Version 1: Timestamp and node ID.
      */
     public data object Mac : Version(1u.toUByte())
+
     /**
      * Version 2: DCE Security.
      */
     public data object Dce : Version(2u.toUByte())
+
     /**
      * Version 3: MD5 hash.
      */
     public data object Md5 : Version(3u.toUByte())
+
     /**
      * Version 4: Random.
      */
     public data object Random : Version(4u.toUByte())
+
     /**
      * Version 5: SHA-1 hash.
      */
     public data object Sha1 : Version(5u.toUByte())
+
     /**
      * Version 6: Sortable Timestamp and node ID.
      */
     public data object SortMac : Version(6u.toUByte())
+
     /**
      * Version 7: Timestamp and random.
      */
     public data object SortRand : Version(7u.toUByte())
+
     /**
      * Version 8: Custom.
      */
     public data object Custom : Version(8u.toUByte())
+
     /**
      * The "max" (all ones) UUID.
      */
@@ -118,15 +127,18 @@ public sealed class Variant(
      * Reserved by the NCS for backward compatibility.
      */
     public data object Ncs : Variant(0u.toUByte())
+
     /**
      * As described in the RFC 9562 Specification (default).
      * (for backward compatibility it is not yet renamed)
      */
     public data object Rfc4122 : Variant((Ncs.value + 1u).toUByte())
+
     /**
      * Reserved by Microsoft for backward compatibility.
      */
     public data object Microsoft : Variant((Rfc4122.value + 1u).toUByte())
+
     /**
      * Reserved for future expansion.
      */

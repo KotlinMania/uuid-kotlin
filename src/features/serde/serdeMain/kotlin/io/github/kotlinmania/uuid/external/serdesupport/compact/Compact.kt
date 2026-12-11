@@ -29,6 +29,6 @@ public fun <S> serialize(u: Uuid, serializer: S): Result<Ok, Error> where S : Se
  * [Uuid]: ../../struct.Uuid.html
  */
 public fun <D> deserialize(deserializer: D): Result<Uuid, Error> where D : Deserializer {
-    val bytes: UByteArray = when (val tryResult = Deserialize.deserialize(deserializer)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Uuid, Error>(tryResult.errValue()) }
+    val bytes: UByteArray = when (val tryResult = Deserialize.deserialize(deserializer)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Uuid, Error>(tryResult.errValue()) }
     return Result.Ok<Uuid, Error>(Uuid.fromBytes(bytes))
 }

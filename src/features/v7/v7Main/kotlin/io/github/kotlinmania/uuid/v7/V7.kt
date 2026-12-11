@@ -1,13 +1,14 @@
 // port-lint: source v7.rs
 package io.github.kotlinmania.uuid.v7
 
+import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.num.overflowingShl
 import io.github.kotlinmania.rustlang.core.num.overflowingShr
 import io.github.kotlinmania.rustlang.core.num.saturatingAdd
 import io.github.kotlinmania.rustlang.core.num.saturatingSub
 import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.builder.Builder
-import io.github.kotlinmania.uuid.rng.U128
+import io.github.kotlinmania.uuid.rng.u128
 import io.github.kotlinmania.uuid.timestamp.Timestamp
 
 // The implementation for Version 7 UUIDs.
@@ -55,7 +56,7 @@ import io.github.kotlinmania.uuid.timestamp.Timestamp
 public fun Uuid.Companion.newV7(ts: Timestamp): Uuid {
     val (secs, nanos) = ts.toUnix()
     val millis = (secs * 1000uL).saturatingAdd(nanos.toULong() / 1000000uL)
-    var counterAndRandom = U128()
+    var counterAndRandom = u128()
     var (counter, counterBits) = ts.counter()
     check(counterBits <= 128u.toUByte())
     var counterBits1 = counterBits.toUInt()

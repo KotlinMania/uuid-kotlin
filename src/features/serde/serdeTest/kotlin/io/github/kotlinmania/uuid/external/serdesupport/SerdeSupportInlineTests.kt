@@ -3,7 +3,6 @@ package io.github.kotlinmania.uuid.external.serdesupport
 
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.serdecore.de
-import io.github.kotlinmania.serdecore.de.Error
 import io.github.kotlinmania.serderive.*
 import io.github.kotlinmania.serdetest.Compact
 import io.github.kotlinmania.serdetest.Configure
@@ -16,6 +15,7 @@ import io.github.kotlinmania.serdetest.assertTokens
 import io.github.kotlinmania.uuid.Bytes
 import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.builder.fromSlice
+import io.github.kotlinmania.uuid.error.Error
 import io.github.kotlinmania.uuid.fmt.braced
 import io.github.kotlinmania.uuid.fmt.hyphenated
 import io.github.kotlinmania.uuid.fmt.simple
@@ -105,7 +105,26 @@ public class SerdeSupportSerdeTestsInlineTests {
     public fun testDeserializeReadableCompact() {
         val uuidBytes = "F9168C5E-CEB2-4F".encodeToByteArray()
         val u = Uuid.fromSlice(uuidBytes).unwrap()
-        assertDeTokens(u.readable(), listOf(Token.Tuple(len = 16), Token.U8(uuidBytes[0]), Token.U8(uuidBytes[1]), Token.U8(uuidBytes[2]), Token.U8(uuidBytes[3]), Token.U8(uuidBytes[4]), Token.U8(uuidBytes[5]), Token.U8(uuidBytes[6]), Token.U8(uuidBytes[7]), Token.U8(uuidBytes[8]), Token.U8(uuidBytes[9]), Token.U8(uuidBytes[10]), Token.U8(uuidBytes[11]), Token.U8(uuidBytes[12]), Token.U8(uuidBytes[13]), Token.U8(uuidBytes[14]), Token.U8(uuidBytes[15]), Token.TupleEnd))
+        assertDeTokens(u.readable(), listOf(
+            Token.Tuple(len = 16),
+            Token.U8(uuidBytes[0]),
+            Token.U8(uuidBytes[1]),
+            Token.U8(uuidBytes[2]),
+            Token.U8(uuidBytes[3]),
+            Token.U8(uuidBytes[4]),
+            Token.U8(uuidBytes[5]),
+            Token.U8(uuidBytes[6]),
+            Token.U8(uuidBytes[7]),
+            Token.U8(uuidBytes[8]),
+            Token.U8(uuidBytes[9]),
+            Token.U8(uuidBytes[10]),
+            Token.U8(uuidBytes[11]),
+            Token.U8(uuidBytes[12]),
+            Token.U8(uuidBytes[13]),
+            Token.U8(uuidBytes[14]),
+            Token.U8(uuidBytes[15]),
+            Token.TupleEnd,
+        ))
     }
 
     @kotlin.test.Test
@@ -174,6 +193,17 @@ private object TestSerializeCompactScope {
     public open class UuidContainer(
         public var u: Uuid,
     ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is UuidContainer) return false
+            if (this.u != other.u) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.u.hashCode()
+
+        override fun toString(): String = "UuidContainer(u=$u)"
+
         public companion object
     }
 
@@ -182,7 +212,29 @@ private object TestSerializeCompactScope {
         val container = UuidContainer(u = Uuid.fromSlice(uuidBytes).unwrap())
         // more complex because of the struct wrapping the actual UUID
         // serialization
-        assertTokens(container.compact(), listOf(Token.Struct(name = "UuidContainer", len = 1), Token.Str("u"), Token.Tuple(len = 16), Token.U8(uuidBytes[0]), Token.U8(uuidBytes[1]), Token.U8(uuidBytes[2]), Token.U8(uuidBytes[3]), Token.U8(uuidBytes[4]), Token.U8(uuidBytes[5]), Token.U8(uuidBytes[6]), Token.U8(uuidBytes[7]), Token.U8(uuidBytes[8]), Token.U8(uuidBytes[9]), Token.U8(uuidBytes[10]), Token.U8(uuidBytes[11]), Token.U8(uuidBytes[12]), Token.U8(uuidBytes[13]), Token.U8(uuidBytes[14]), Token.U8(uuidBytes[15]), Token.TupleEnd, Token.StructEnd))
+        assertTokens(container.compact(), listOf(
+            Token.Struct(name = "UuidContainer", len = 1),
+            Token.Str("u"),
+            Token.Tuple(len = 16),
+            Token.U8(uuidBytes[0]),
+            Token.U8(uuidBytes[1]),
+            Token.U8(uuidBytes[2]),
+            Token.U8(uuidBytes[3]),
+            Token.U8(uuidBytes[4]),
+            Token.U8(uuidBytes[5]),
+            Token.U8(uuidBytes[6]),
+            Token.U8(uuidBytes[7]),
+            Token.U8(uuidBytes[8]),
+            Token.U8(uuidBytes[9]),
+            Token.U8(uuidBytes[10]),
+            Token.U8(uuidBytes[11]),
+            Token.U8(uuidBytes[12]),
+            Token.U8(uuidBytes[13]),
+            Token.U8(uuidBytes[14]),
+            Token.U8(uuidBytes[15]),
+            Token.TupleEnd,
+            Token.StructEnd,
+        ))
     }
 }
 
@@ -215,11 +267,22 @@ private object TestDeFromSimpleScope {
                 value = v
             }
 
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Struct) return false
+            if (this.value != other.value) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.value.hashCode()
+
+        override fun toString(): String = "Struct(value=$value)"
+
         public companion object
     }
 
     internal fun run() {
-        val s = Struct(HYPHENATED_UUID_STR.parse().unwrap())
+        val s = Struct(Uuid.fromStr(HYPHENATED_UUID_STR).unwrap())
         assertDeTokens<Struct>(s, listOf(Token.TupleStruct(name = "Struct", len = 1), Token.BorrowedStr(SIMPLE_UUID_STR), Token.TupleStructEnd))
     }
 }
@@ -233,6 +296,17 @@ private object TestDeRejectHypenatedScope {
             set(v) {
                 value = v
             }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Struct) return false
+            if (this.value != other.value) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.value.hashCode()
+
+        override fun toString(): String = "Struct(value=$value)"
 
         public companion object
     }
@@ -271,11 +345,22 @@ private object TestDeFromBracedScope {
                 value = v
             }
 
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Struct) return false
+            if (this.value != other.value) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.value.hashCode()
+
+        override fun toString(): String = "Struct(value=$value)"
+
         public companion object
     }
 
     internal fun run() {
-        val s = Struct(HYPHENATED_UUID_STR.parse().unwrap())
+        val s = Struct(Uuid.fromStr(HYPHENATED_UUID_STR).unwrap())
         assertDeTokens<Struct>(s, listOf(Token.TupleStruct(name = "Struct", len = 1), Token.BorrowedStr(BRACED_UUID_STR), Token.TupleStructEnd))
     }
 }
@@ -289,6 +374,17 @@ private object TestDeRejectHypenatedScope2 {
             set(v) {
                 value = v
             }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Struct) return false
+            if (this.value != other.value) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.value.hashCode()
+
+        override fun toString(): String = "Struct(value=$value)"
 
         public companion object
     }
@@ -327,11 +423,22 @@ private object TestDeFromUrnScope {
                 value = v
             }
 
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Struct) return false
+            if (this.value != other.value) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.value.hashCode()
+
+        override fun toString(): String = "Struct(value=$value)"
+
         public companion object
     }
 
     internal fun run() {
-        val s = Struct(HYPHENATED_UUID_STR.parse().unwrap())
+        val s = Struct(Uuid.fromStr(HYPHENATED_UUID_STR).unwrap())
         assertDeTokens<Struct>(s, listOf(Token.TupleStruct(name = "Struct", len = 1), Token.BorrowedStr(URN_UUID_STR), Token.TupleStructEnd))
     }
 }
@@ -345,6 +452,17 @@ private object TestDeRejectHypenatedScope3 {
             set(v) {
                 value = v
             }
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Struct) return false
+            if (this.value != other.value) return false
+            return true
+        }
+
+        override fun hashCode(): Int = this.value.hashCode()
+
+        override fun toString(): String = "Struct(value=$value)"
 
         public companion object
     }

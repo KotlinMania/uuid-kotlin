@@ -86,3 +86,6 @@ uuid-kotlin-v7-featureTest = [
 uuid-kotlin-v7-featureMain = [
   "rust-lang-kotlin",
 ]
+uuid-kotlin-v4-featureMain = [
+  "rust-lang-kotlin",
+]

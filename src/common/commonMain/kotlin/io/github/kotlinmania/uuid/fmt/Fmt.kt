@@ -5,13 +5,17 @@ package io.github.kotlinmania.uuid.fmt
 
 import io.github.kotlinmania.rustlang.core.String
 import io.github.kotlinmania.rustlang.core.convert.AsRef
+import io.github.kotlinmania.rustlang.core.fmt.Formatter
 import io.github.kotlinmania.rustlang.core.fmt.fmt
+import io.github.kotlinmania.rustlang.core.mem.FieldSpec
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveArrayLayouts
 import io.github.kotlinmania.rustlang.core.mem.PrimitiveLayouts
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TransparentTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.TypeLayout
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
-import io.github.kotlinmania.rustlang.core.mem.alignUpBytes
 import io.github.kotlinmania.rustlang.core.mem.allocateNativeCell
 import io.github.kotlinmania.rustlang.core.mem.transmute
 import io.github.kotlinmania.rustlang.core.mem.transmuteWithLayouts
@@ -28,16 +32,14 @@ import io.github.kotlinmania.uuid.parser.parseUrn
 
 // Adapters for alternative string formats.
 
-public fun Uuid.fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { this.fmt(f); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+public fun Uuid.fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = this.fmt(f)
 
-public fun fromString(uuid: Uuid): io.github.kotlinmania.rustlang.core.string.String = uuid.toString()
-
-public fun Variant.fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+public fun Variant.fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
     when (this) {
-        Variant.Ncs -> run { f.append("NCS"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-        Variant.Rfc4122 -> run { f.append("RFC4122"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-        Variant.Microsoft -> run { f.append("Microsoft"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
-        Variant.Future -> run { f.append("Future"); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+        Variant.Ncs -> f.writeStr("NCS")
+        Variant.Rfc4122 -> f.writeStr("RFC4122")
+        Variant.Microsoft -> f.writeStr("Microsoft")
+        Variant.Future -> f.writeStr("Future")
     }
 
 /**
@@ -46,7 +48,7 @@ public fun Variant.fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rus
  */
 public open class Hyphenated internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout(),
 ) : AsRef<Uuid> {
     public var field0: Uuid
         get() = value
@@ -58,7 +60,7 @@ public open class Hyphenated internal constructor(
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
-    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Hyphenated> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Hyphenated(ptr, layout) }, { it.value })
 
@@ -92,7 +94,7 @@ public open class Hyphenated internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.hyphenated().encodeLower(Uuid.encodeBuffer()) == "936da01f-9abd-4d9d-80c7-02af85c822a8")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -135,7 +137,7 @@ public open class Hyphenated internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.hyphenated().encodeUpper(Uuid.encodeBuffer()) == "936DA01F-9ABD-4D9D-80C7-02AF85C822A8")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -178,20 +180,28 @@ public open class Hyphenated internal constructor(
      */
     public open fun intoUuid(): Uuid = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { this.fmt(f); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = this.fmt(f)
 
-    public open fun fmtLowerHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeLower(MutableList(Hyphenated.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtLowerHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeLower(MutableList(Hyphenated.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
-    public open fun fmtUpperHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeUpper(MutableList(Hyphenated.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtUpperHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeUpper(MutableList(Hyphenated.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
     public override fun asRef(): Uuid = this.value
 
     public open fun borrow(): Uuid = this.value
 
     public companion object {
-        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Hyphenated = Hyphenated(value, fieldLayout)
+        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Hyphenated = Hyphenated(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Hyphenated = Hyphenated(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Hyphenated = Hyphenated(fieldStorage, fieldLayout)
 
         public fun default(): Hyphenated = Hyphenated(Uuid.default())
 
@@ -208,11 +218,11 @@ public open class Hyphenated internal constructor(
          * [Uuid]: ../struct.Uuid.html
          * [Hyphenated]: struct.Hyphenated.html
          */
-        public fun fromUuid(uuid: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Hyphenated = Hyphenated(uuid, fieldLayout = fieldLayout)
+        public fun fromUuid(uuid: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Hyphenated = Hyphenated(uuid, fieldLayout = fieldLayout)
 
-        public fun fromStr(s: String, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Result<Hyphenated, Error> = parseHyphenated(s.encodeToByteArray().map { it.toUByte() }).map({ b -> Hyphenated(Uuid(b), fieldLayout = fieldLayout) }).mapErr({ invalid -> invalid.intoErr() })
+        public fun fromStr(s: String, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Result<Hyphenated, Error> = parseHyphenated(s.encodeToByteArray().map { it.toUByte() }).map({ b -> Hyphenated(Uuid(b), fieldLayout = fieldLayout) }).mapErr({ invalid -> invalid.intoErr() })
 
-        public fun from(f: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Hyphenated = Hyphenated(f, fieldLayout = fieldLayout)
+        public fun from(f: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Hyphenated = Hyphenated(f, fieldLayout = fieldLayout)
     }
 }
 
@@ -222,7 +232,7 @@ public open class Hyphenated internal constructor(
  */
 public open class Simple internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout(),
 ) : AsRef<Uuid> {
     public var field0: Uuid
         get() = value
@@ -234,7 +244,7 @@ public open class Simple internal constructor(
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
-    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Simple> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Simple(ptr, layout) }, { it.value })
 
@@ -267,7 +277,7 @@ public open class Simple internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.simple().encodeLower(Uuid.encodeBuffer()) == "936da01f9abd4d9d80c702af85c822a8")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -305,7 +315,7 @@ public open class Simple internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.simple().encodeUpper(Uuid.encodeBuffer()) == "936DA01F9ABD4D9D80C702AF85C822A8")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -348,20 +358,28 @@ public open class Simple internal constructor(
      */
     public open fun intoUuid(): Uuid = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { this.fmt(f); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = this.fmt(f)
 
-    public open fun fmtLowerHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeLower(MutableList(Simple.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtLowerHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeLower(MutableList(Simple.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
-    public open fun fmtUpperHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeUpper(MutableList(Simple.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtUpperHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeUpper(MutableList(Simple.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
     public override fun asRef(): Uuid = this.value
 
     public open fun borrow(): Uuid = this.value
 
     public companion object {
-        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Simple = Simple(value, fieldLayout)
+        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Simple = Simple(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Simple = Simple(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Simple = Simple(fieldStorage, fieldLayout)
 
         public fun default(): Simple = Simple(Uuid.default())
 
@@ -378,11 +396,11 @@ public open class Simple internal constructor(
          * [Uuid]: ../struct.Uuid.html
          * [Simple]: struct.Simple.html
          */
-        public fun fromUuid(uuid: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Simple = Simple(uuid, fieldLayout = fieldLayout)
+        public fun fromUuid(uuid: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Simple = Simple(uuid, fieldLayout = fieldLayout)
 
-        public fun fromStr(s: String, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Result<Simple, Error> = parseSimple(s.encodeToByteArray().map { it.toUByte() }).map({ b -> Simple(Uuid(b), fieldLayout = fieldLayout) }).mapErr({ invalid -> invalid.intoErr() })
+        public fun fromStr(s: String, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Result<Simple, Error> = parseSimple(s.encodeToByteArray().map { it.toUByte() }).map({ b -> Simple(Uuid(b), fieldLayout = fieldLayout) }).mapErr({ invalid -> invalid.intoErr() })
 
-        public fun from(f: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Simple = Simple(f, fieldLayout = fieldLayout)
+        public fun from(f: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Simple = Simple(f, fieldLayout = fieldLayout)
     }
 }
 
@@ -392,7 +410,7 @@ public open class Simple internal constructor(
  */
 public open class Urn internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout(),
 ) : AsRef<Uuid> {
     public var field0: Uuid
         get() = value
@@ -404,7 +422,7 @@ public open class Urn internal constructor(
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
-    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Urn> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Urn(ptr, layout) }, { it.value })
 
@@ -438,7 +456,7 @@ public open class Urn internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.urn().encodeLower(Uuid.encodeBuffer()) == "urn:uuid:936da01f-9abd-4d9d-80c7-02af85c822a8")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -482,7 +500,7 @@ public open class Urn internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.urn().encodeUpper(Uuid.encodeBuffer()) == "urn:uuid:936DA01F-9ABD-4D9D-80C7-02AF85C822A8")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -525,20 +543,28 @@ public open class Urn internal constructor(
      */
     public open fun intoUuid(): Uuid = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { this.fmt(f); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = this.fmt(f)
 
-    public open fun fmtLowerHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeLower(MutableList(Urn.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtLowerHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeLower(MutableList(Urn.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
-    public open fun fmtUpperHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeUpper(MutableList(Urn.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtUpperHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeUpper(MutableList(Urn.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
     public override fun asRef(): Uuid = this.value
 
     public open fun borrow(): Uuid = this.value
 
     public companion object {
-        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Urn = Urn(value, fieldLayout)
+        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Urn = Urn(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Urn = Urn(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Urn = Urn(fieldStorage, fieldLayout)
 
         public fun default(): Urn = Urn(Uuid.default())
 
@@ -555,11 +581,11 @@ public open class Urn internal constructor(
          * [Uuid]: ../struct.Uuid.html
          * [Urn]: struct.Urn.html
          */
-        public fun fromUuid(uuid: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Urn = Urn(uuid, fieldLayout = fieldLayout)
+        public fun fromUuid(uuid: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Urn = Urn(uuid, fieldLayout = fieldLayout)
 
-        public fun fromStr(s: String, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Result<Urn, Error> = parseUrn(s.encodeToByteArray().map { it.toUByte() }).map({ b -> Urn(Uuid(b), fieldLayout = fieldLayout) }).mapErr({ invalid -> invalid.intoErr() })
+        public fun fromStr(s: String, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Result<Urn, Error> = parseUrn(s.encodeToByteArray().map { it.toUByte() }).map({ b -> Urn(Uuid(b), fieldLayout = fieldLayout) }).mapErr({ invalid -> invalid.intoErr() })
 
-        public fun from(f: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Urn = Urn(f, fieldLayout = fieldLayout)
+        public fun from(f: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Urn = Urn(f, fieldLayout = fieldLayout)
     }
 }
 
@@ -569,7 +595,7 @@ public open class Urn internal constructor(
  */
 public open class Braced internal constructor(
     public val fieldStorage: MutPtr,
-    public val fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout(),
+    public val fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout(),
 ) : AsRef<Uuid> {
     public var field0: Uuid
         get() = value
@@ -581,7 +607,7 @@ public open class Braced internal constructor(
         get() = fieldLayout.readNative(fieldStorage.rawAddress)
         set(value) { fieldLayout.writeNative(fieldStorage.rawAddress, value) }
 
-    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
+    internal constructor(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()) : this(allocateNativeCell(value, fieldLayout), fieldLayout)
 
     public fun pointerLayout(): TypeLayout<Braced> = TransparentTypeLayout(fieldLayout, { ptr, layout -> Braced(ptr, layout) }, { it.value })
 
@@ -615,7 +641,7 @@ public open class Braced internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936DA01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.braced().encodeLower(Uuid.encodeBuffer()) == "{936da01f-9abd-4d9d-80c7-02af85c822a8}")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -658,7 +684,7 @@ public open class Braced internal constructor(
      * import uuid.Uuid
      *
      * fun main(): Result<Unit, Error> {
-     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Unit, Error>(tryResult.errValue()) }
+     *     val uuid = when (val tryResult = Uuid.parseStr("936da01f9abd4d9d80c702af85c822a8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Unit, Error>(tryResult.errValue()) }
      *     // the encoded portion is returned
      *     check(uuid.braced().encodeUpper(Uuid.encodeBuffer()) == "{936DA01F-9ABD-4D9D-80C7-02AF85C822A8}")
      *     // the buffer is mutated directly, and trailing contents remains
@@ -701,20 +727,28 @@ public open class Braced internal constructor(
      */
     public open fun intoUuid(): Uuid = this.value
 
-    public open fun fmt(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { this.fmt(f); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmt(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = this.fmt(f)
 
-    public open fun fmtLowerHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeLower(MutableList(Braced.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtLowerHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeLower(MutableList(Braced.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
-    public open fun fmtUpperHex(f: StringBuilder): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> = run { f.append(this.encodeUpper(MutableList(Braced.LENGTH) { 0u.toUByte() })); Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit) }
+    public open fun fmtUpperHex(f: Formatter): Result<Unit, io.github.kotlinmania.rustlang.core.fmt.Error> =
+        run {
+            f.writeStr(this.encodeUpper(MutableList(Braced.LENGTH) { 0u.toUByte() }))
+            Result.Ok<Unit, io.github.kotlinmania.rustlang.core.fmt.Error>(Unit)
+        }
 
     public override fun asRef(): Uuid = this.value
 
     public open fun borrow(): Uuid = this.value
 
     public companion object {
-        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Braced = Braced(value, fieldLayout)
+        public operator fun invoke(value: Uuid, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Braced = Braced(value, fieldLayout)
 
-        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = UnresolvedTypeLayout()): Braced = Braced(fieldStorage, fieldLayout)
+        public fun fromFieldStorage(fieldStorage: MutPtr, fieldLayout: TypeLayout<Uuid> = NativeHandleTypeLayout()): Braced = Braced(fieldStorage, fieldLayout)
 
         public fun default(): Braced = Braced(Uuid.default())
 
@@ -742,7 +776,7 @@ public open class Braced internal constructor(
 /**
  * Get a [Hyphenated] formatter.
  */
-public fun Uuid.hyphenated(): Hyphenated = Hyphenated(this, fieldLayout = UnresolvedTypeLayout<Uuid>())
+public fun Uuid.hyphenated(): Hyphenated = Hyphenated(this, fieldLayout = NativeHandleTypeLayout<Uuid>())
 
 /**
  * Get a borrowed [Hyphenated] formatter.
@@ -752,7 +786,7 @@ public fun Uuid.asHyphenated(): Hyphenated = transmute(this)
 /**
  * Get a [Simple] formatter.
  */
-public fun Uuid.simple(): Simple = Simple(this, fieldLayout = UnresolvedTypeLayout<Uuid>())
+public fun Uuid.simple(): Simple = Simple(this, fieldLayout = NativeHandleTypeLayout<Uuid>())
 
 /**
  * Get a borrowed [Simple] formatter.
@@ -762,7 +796,7 @@ public fun Uuid.asSimple(): Simple = transmute(this)
 /**
  * Get a [Urn] formatter.
  */
-public fun Uuid.urn(): Urn = Urn(this, fieldLayout = UnresolvedTypeLayout<Uuid>())
+public fun Uuid.urn(): Urn = Urn(this, fieldLayout = NativeHandleTypeLayout<Uuid>())
 
 /**
  * Get a borrowed [Urn] formatter.
@@ -852,38 +886,37 @@ internal fun encodeBraced(src: UByteArray, buffer: MutableList<UByte>, upper: Bo
         public var hyphenated: UByteArray,
         public var closeCurly: UByte,
     )
-    fun localTypeLayoutL257C11(): TypeLayout<Braced> =
-        object : TypeLayout<Braced> {
-            override val alignBytes: Long = 1L
-            private val off2: Long = alignUpBytes((1L + ((Hyphenated.LENGTH).toLong() * (PrimitiveLayouts.U8).strideBytes)), 1L)
-            override val sizeBytes: Long = alignUpBytes((off2 + 1L), 1L)
-            override fun readNative(addr: Long): Braced =
+    fun localTypeLayoutL257C11(): StructTypeLayout<Braced> {
+        val structLayout =
+            StructLayout.compute(
+                name = "Braced",
+                fields = listOf(
+                    FieldSpec("openCurly", 1L, 1L),
+                    FieldSpec("hyphenated", ((Hyphenated.LENGTH).toLong() * (PrimitiveLayouts.U8).strideBytes), 1L),
+                    FieldSpec("closeCurly", 1L, 1L),
+                ),
+                repr = ReprKind.C,
+            )
+        return StructTypeLayout(
+            structLayout,
+            { addr ->
                 Braced(
                     (PrimitiveLayouts.U8).readNative(addr),
                     (PrimitiveArrayLayouts.uByteArray(Hyphenated.LENGTH)).readNative(addr + 1L),
-                    (PrimitiveLayouts.U8).readNative(addr + off2),
+                    (PrimitiveLayouts.U8).readNative(addr + structLayout.offsetOf("closeCurly")),
                 )
-            override fun writeNative(addr: Long, value: Braced) {
+            },
+            { addr, value ->
                 (PrimitiveLayouts.U8).writeNative(addr, value.openCurly)
                 (PrimitiveArrayLayouts.uByteArray(Hyphenated.LENGTH)).writeNative(addr + 1L, value.hyphenated)
-                (PrimitiveLayouts.U8).writeNative(addr + off2, value.closeCurly)
-            }
-            override fun readBytes(buf: ByteArray, offset: Int): Braced =
-                Braced(
-                    (PrimitiveLayouts.U8).readBytes(buf, offset),
-                    (PrimitiveArrayLayouts.uByteArray(Hyphenated.LENGTH)).readBytes(buf, offset + 1),
-                    (PrimitiveLayouts.U8).readBytes(buf, offset + off2.toInt()),
-                )
-            override fun writeBytes(buf: ByteArray, offset: Int, value: Braced) {
-                (PrimitiveLayouts.U8).writeBytes(buf, offset, value.openCurly)
-                (PrimitiveArrayLayouts.uByteArray(Hyphenated.LENGTH)).writeBytes(buf, offset + 1, value.hyphenated)
-                (PrimitiveLayouts.U8).writeBytes(buf, offset + off2.toInt(), value.closeCurly)
-            }
-        }
+                (PrimitiveLayouts.U8).writeNative(addr + structLayout.offsetOf("closeCurly"), value.closeCurly)
+            },
+        )
+    }
     val buf = buffer.subList(0, Hyphenated.LENGTH + 2)
     var buf1: UByteArray = buf.toUByteArray()
     val braced = Braced(openCurly = 123u.toUByte(), hyphenated = formatHyphenated(src, upper), closeCurly = 125u.toUByte())
-    buf1 = transmuteWithLayouts<Braced, UByteArray>(braced, localTypeLayoutL257C11(), UnresolvedTypeLayout<UByteArray>())
+    buf1 = transmuteWithLayouts<Braced, UByteArray>(braced, localTypeLayoutL257C11(), NativeHandleTypeLayout<UByteArray>())
     // SAFETY: The encoded buffer is ASCII encoded
     return fromUtf8UncheckedMut(buf1.toMutableList())
 }

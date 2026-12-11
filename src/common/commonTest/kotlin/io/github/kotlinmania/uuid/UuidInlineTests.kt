@@ -6,11 +6,11 @@ import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiDigit
 import io.github.kotlinmania.rustlang.core.char.methods.isAsciiHexdigit
-import io.github.kotlinmania.rustlang.core.io.write.Write
+import io.github.kotlinmania.rustlang.core.char.rustChars
+import io.github.kotlinmania.rustlang.core.fmt.Write
 import io.github.kotlinmania.rustlang.core.num.swapBytes
 import io.github.kotlinmania.rustlang.core.slice.len
 import io.github.kotlinmania.rustlang.core.str.len
-import io.github.kotlinmania.rustlang.core.str.rustChars
 import io.github.kotlinmania.uuid.builder.Builder
 import io.github.kotlinmania.uuid.builder.fromBytes
 import io.github.kotlinmania.uuid.builder.fromBytesLe
@@ -187,10 +187,8 @@ import io.github.kotlinmania.uuid.parser.parseStr
 //
 // ```kotlin
 // import io.github.kotlinmania.rustlang.core.result.Result
-// import std.result.result.Err
-// import std.result.result.Ok
 //
-// val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+// val myUuid = when (val tryResult = Uuid.parseStr("a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
 // println("${myUuid.urn()}")
 // return Result.Ok(Unit)
 // ```
@@ -425,7 +423,7 @@ public class UuidInlineTests {
         val uuid1 = new()
         val ss = uuid1.urn().toString()
         val s = ss.substring(9)
-        check(ss.asStr().startsWith("urn:uuid:"))
+        check(ss.startsWith("urn:uuid:"))
         check(s.length == 36)
         check(s.rustChars().all({ c -> c.isAsciiHexdigit() || c == '-' }))
     }
@@ -435,7 +433,7 @@ public class UuidInlineTests {
         val uuid1 = new()
         val hs = uuid1.hyphenated().toString()
         val ss = uuid1.simple().toString()
-        val hsn = hs.rustChars().filter({ c -> c != '-' }).collect<RustAllocString>()
+        val hsn = RustAllocString.from(hs.rustChars().filter({ c -> c != '-' }).joinToString(""))
         check(hsn == ss)
     }
 
@@ -443,10 +441,10 @@ public class UuidInlineTests {
     public fun testStringRoundtrip() {
         val uuid = new()
         val hs = uuid.hyphenated().toString()
-        val uuidHs = Uuid.parseStr(hs.asStr()).unwrap()
+        val uuidHs = Uuid.parseStr(hs).unwrap()
         check(uuidHs == uuid)
         val ss = uuid.toString()
-        val uuidSs = Uuid.parseStr(ss.asStr()).unwrap()
+        val uuidSs = Uuid.parseStr(ss).unwrap()
         check(uuidSs == uuid)
     }
 
@@ -607,7 +605,25 @@ public class UuidInlineTests {
 
     @kotlin.test.Test
     public fun testFromSlice() {
-        val b = listOf(0xa1u.toUByte(), 0xa2u.toUByte(), 0xa3u.toUByte(), 0xa4u.toUByte(), 0xb1u.toUByte(), 0xb2u.toUByte(), 0xc1u.toUByte(), 0xc2u.toUByte(), 0xd1u.toUByte(), 0xd2u.toUByte(), 0xd3u.toUByte(), 0xd4u.toUByte(), 0xd5u.toUByte(), 0xd6u.toUByte(), 0xd7u.toUByte(), 0xd8u.toUByte())
+        val b =
+            listOf(
+                0xa1u.toUByte(),
+                0xa2u.toUByte(),
+                0xa3u.toUByte(),
+                0xa4u.toUByte(),
+                0xb1u.toUByte(),
+                0xb2u.toUByte(),
+                0xc1u.toUByte(),
+                0xc2u.toUByte(),
+                0xd1u.toUByte(),
+                0xd2u.toUByte(),
+                0xd3u.toUByte(),
+                0xd4u.toUByte(),
+                0xd5u.toUByte(),
+                0xd6u.toUByte(),
+                0xd7u.toUByte(),
+                0xd8u.toUByte(),
+            )
         val u = Uuid.fromSlice(b).unwrap()
         val expected = "a1a2a3a4b1b2c1c2d1d2d3d4d5d6d7d8"
         check(u.simple().toString() == expected)
@@ -634,7 +650,7 @@ public class UuidInlineTests {
 
     @kotlin.test.Test
     public fun testBytesRoundtrip() {
-        val bIn: Bytes = listOf(0xa1u.toUByte(), 0xa2u.toUByte(), 0xa3u.toUByte(), 0xa4u.toUByte(), 0xb1u.toUByte(), 0xb2u.toUByte(), 0xc1u.toUByte(), 0xc2u.toUByte(), 0xd1u.toUByte(), 0xd2u.toUByte(), 0xd3u.toUByte(), 0xd4u.toUByte(), 0xd5u.toUByte(), 0xd6u.toUByte(), 0xd7u.toUByte(), 0xd8u.toUByte())
+        val bIn: Bytes = ubyteArrayOf(0xa1u.toUByte(), 0xa2u.toUByte(), 0xa3u.toUByte(), 0xa4u.toUByte(), 0xb1u.toUByte(), 0xb2u.toUByte(), 0xc1u.toUByte(), 0xc2u.toUByte(), 0xd1u.toUByte(), 0xd2u.toUByte(), 0xd3u.toUByte(), 0xd4u.toUByte(), 0xd5u.toUByte(), 0xd6u.toUByte(), 0xd7u.toUByte(), 0xd8u.toUByte())
         val u = Uuid.fromSlice(bIn).unwrap()
         val bOut = u.asBytes()
         check(bIn == bOut)

@@ -2,6 +2,9 @@
 package io.github.kotlinmania.uuid.v7
 
 import io.github.kotlinmania.rustlang.core.U128
+import io.github.kotlinmania.rustlang.core.mem.ReprKind
+import io.github.kotlinmania.rustlang.core.mem.StructLayout
+import io.github.kotlinmania.rustlang.core.mem.StructTypeLayout
 import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.Variant
 import io.github.kotlinmania.uuid.Version
@@ -68,7 +71,23 @@ private object TestNewMaxContextScope {
 
         public override fun usableBits(): Int = 128
 
-        public companion object
+        public companion object {
+            public val TYPE_LAYOUT: StructTypeLayout<MaxContext> =
+                StructTypeLayout(
+                    StructLayout.compute(
+                        name = "MaxContext",
+                        fields = emptyList(),
+                        repr = ReprKind.RUST,
+                    ),
+                    { addr ->
+                        MaxContext()
+                    },
+                    { addr, value ->
+                    },
+                )
+
+            public fun typeLayout(): StructTypeLayout<MaxContext> = TYPE_LAYOUT
+        }
     }
 
     internal fun run() {

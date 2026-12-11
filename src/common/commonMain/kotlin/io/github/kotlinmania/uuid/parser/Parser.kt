@@ -20,8 +20,6 @@ public fun fromStrUuid(uuidStr: String): Result<Uuid, Error> = Uuid.parseStr(uui
 
 public fun tryFromUuid(uuidStr: String): Result<Uuid, Error> = Uuid.parseStr(uuidStr)
 
-public fun tryFromUuid(uuidStr: io.github.kotlinmania.rustlang.core.string.String): Result<Uuid, Error> = Uuid.tryFrom(uuidStr.asRef())
-
 /**
  * Parses a `Uuid` from a string of hexadecimal digits with optional
  * hyphens.
@@ -39,7 +37,7 @@ public fun tryFromUuid(uuidStr: io.github.kotlinmania.rustlang.core.string.Strin
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.result.Result
  *
- * val uuid = when (val tryResult = Uuid.parseStr("550e8400-e29b-41d4-a716-446655440000")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val uuid = when (val tryResult = Uuid.parseStr("550e8400-e29b-41d4-a716-446655440000")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check(Version.Random == uuid.getVersion())
  * check(Variant.RFC4122 == uuid.getVariant())
  * return Result.Ok(Unit)
@@ -68,7 +66,7 @@ public fun Uuid.Companion.parseStr(input: String): Result<Uuid, Error> = tryPars
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.result.Result
  *
- * val uuid = when (val tryResult = Uuid.tryParse("550e8400-e29b-41d4-a716-446655440000")) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val uuid = when (val tryResult = Uuid.tryParse("550e8400-e29b-41d4-a716-446655440000")) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check(Version.Random == uuid.getVersion())
  * check(Variant.RFC4122 == uuid.getVariant())
  * return Result.Ok(Unit)
@@ -94,7 +92,7 @@ public fun Uuid.Companion.tryParse(input: String): Result<Uuid, Error> = Uuid.tr
  * ```kotlin
  * import io.github.kotlinmania.rustlang.core.result.Result
  *
- * val uuid = when (val tryResult = Uuid.tryParseAscii("550e8400-e29b-41d4-a716-446655440000".encodeToByteArray())) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val uuid = when (val tryResult = Uuid.tryParseAscii("550e8400-e29b-41d4-a716-446655440000".encodeToByteArray())) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check(Version.Random == uuid.getVersion())
  * check(Variant.RFC4122 == uuid.getVariant())
  * return Result.Ok(Unit)
@@ -105,10 +103,10 @@ public fun Uuid.Companion.tryParse(input: String): Result<Uuid, Error> = Uuid.tr
 public fun Uuid.Companion.tryParseAscii(input: List<UByte>): Result<Uuid, Error> =
     run {
         val matchVal = tryParse(input)
-        when (matchVal) { is Result.Ok -> {
+        when (matchVal) { is Result.Ok<*, *> -> {
             val bytes = matchVal.okValue()
             Result.Ok<Uuid, Error>(Uuid.fromBytes(bytes))
-        }; is Result.Err -> {
+        }; is Result.Err<*, *> -> {
             Result.Err<Uuid, Error>(Error(ErrorKind.ParseOther))
         } }
     }
@@ -210,7 +208,9 @@ public fun parseHyphenated(s: List<UByte>): Result<UByteArray, InvalidUuid> {
         val matchVal = ubyteArrayOf(s[8], s[13], s[18], s[23])
         when {
             matchVal.size == 4 && matchVal[0] == 45u.toUByte() && matchVal[1] == 45u.toUByte() && matchVal[2] == 45u.toUByte() && matchVal[3] == 45u.toUByte() -> {}
-            else -> { return Result.Err<UByteArray, InvalidUuid>(InvalidUuid(s)) }
+            else -> {
+                return Result.Err<UByteArray, InvalidUuid>(InvalidUuid(s))
+            }
         }
     }
     val positions: UByteArray = ubyteArrayOf(0u.toUByte(), 4u.toUByte(), 9u.toUByte(), 14u.toUByte(), 19u.toUByte(), 24u.toUByte(), 28u.toUByte(), 32u.toUByte())
@@ -241,8 +241,12 @@ public val HEX_TABLE: UByteArray =
         run loopBlock0@{
             while (true) {
                 buf[i.toInt()] = when (i) {
-                    in 48u.toUByte()..57u.toUByte() -> { (i - 48u.toUByte()).toUByte() }
-                    in 97u.toUByte()..102u.toUByte() -> { (i - 97u.toUByte()).toUByte() + 10u.toUByte() }
+                    in 48u.toUByte()..57u.toUByte() -> {
+                        (i - 48u.toUByte()).toUByte()
+                    }
+                    in 97u.toUByte()..102u.toUByte() -> {
+                        (i - 97u.toUByte()).toUByte() + 10u.toUByte()
+                    }
                     in 65u.toUByte()..70u.toUByte() -> (i - 65u.toUByte()).toUByte() + 10u.toUByte()
                     else -> 0xff
                 }

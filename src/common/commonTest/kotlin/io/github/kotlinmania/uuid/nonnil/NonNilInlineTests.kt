@@ -3,7 +3,7 @@ package io.github.kotlinmania.uuid.nonnil
 
 import io.github.kotlinmania.rustlang.alloc.string.RustAllocString
 import io.github.kotlinmania.rustlang.core.U128
-import io.github.kotlinmania.rustlang.core.mem.UnresolvedTypeLayout
+import io.github.kotlinmania.rustlang.core.mem.NativeHandleTypeLayout
 import io.github.kotlinmania.rustlang.core.mem.sizeOf
 import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.builder.fromU128
@@ -15,7 +15,7 @@ import io.github.kotlinmania.uuid.builder.nil
 public class NonNilInlineTests {
     @kotlin.test.Test
     public fun testNonNilWithOptionSize() {
-        check(sizeOf<NonNilUuid?>(typeLayoutT = UnresolvedTypeLayout<NonNilUuid?>()) == sizeOf<Uuid>(typeLayoutT = UnresolvedTypeLayout<Uuid>()))
+        check(sizeOf<NonNilUuid?>(typeLayoutT = NativeHandleTypeLayout<NonNilUuid?>()) == sizeOf<Uuid>(typeLayoutT = NativeHandleTypeLayout<Uuid>()))
     }
 
     @kotlin.test.Test

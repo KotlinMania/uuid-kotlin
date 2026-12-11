@@ -10,14 +10,14 @@ import io.github.kotlinmania.uuid.builder.Builder
 import io.github.kotlinmania.uuid.nonnil.NonNilUuid
 
 public fun arbitraryUuid(u: Unstructured): io.github.kotlinmania.arbitrary.Result<Uuid> {
-    val b = when (val tryResult = when (val tryResult = u.bytes(16)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }.tryInto().mapErr({ Error.NotEnoughData })) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Uuid, Error>(tryResult.errValue()) }
+    val b = when (val tryResult = when (val tryResult = u.bytes(16)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.tryInto().mapErr({ Error.NotEnoughData })) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Uuid, Error>(tryResult.errValue()) }
     return Result.Ok<Uuid, Error>(Builder.fromRandomBytes(b).intoUuid())
 }
 
 public fun arbitrarySizeHintUuid(arg0: Int): Pair<Int, Int?> = Pair(16, 16)
 
 public fun arbitraryNonNilUuid(u: Unstructured): io.github.kotlinmania.arbitrary.Result<NonNilUuid> {
-    val uuid = when (val tryResult = Uuid.arbitrary(u)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<NonNilUuid, Error>(tryResult.errValue()) }
+    val uuid = when (val tryResult = Uuid.arbitrary(u)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<NonNilUuid, Error>(tryResult.errValue()) }
     return NonNilUuid.tryFrom(uuid).mapErr({ Error.IncorrectFormat })
 }
 

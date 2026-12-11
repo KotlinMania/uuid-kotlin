@@ -51,13 +51,17 @@ public open class Builder(
             value = v
         }
 
+    override fun toString(): String = "Builder(value=$value)"
+
     /**
      * Specifies the variant of the UUID.
      */
     public open fun setVariant(v: Variant): Builder {
-        var selfMut = this
-        selfMut = Builder(selfMut.value).withVariant(v)
-        return selfMut
+        run {
+            val nextSelf = Builder(this.value).withVariant(v)
+            this.value = nextSelf.value
+        }
+        return this
     }
 
     /**
@@ -66,10 +70,10 @@ public open class Builder(
     public open fun withVariant(v: Variant): Builder {
         val byte = (this.value).value[8]
         (this.value).value[8] = when (v) {
-            Variant.Ncs -> byte and 0x7f
-            Variant.Rfc4122 -> (byte and 0x3f) or 0x80
-            Variant.Microsoft -> (byte and 0x1f) or 0xc0
-            Variant.Future -> byte or 0xe0
+            Variant.Ncs -> byte and 0x7fu.toUByte()
+            Variant.Rfc4122 -> (byte and 0x3fu.toUByte()) or 0x80u.toUByte()
+            Variant.Microsoft -> (byte and 0x1fu.toUByte()) or 0xc0u.toUByte()
+            Variant.Future -> byte or 0xe0u.toUByte()
         }
         return this
     }
@@ -78,9 +82,11 @@ public open class Builder(
      * Specifies the version number of the UUID.
      */
     public open fun setVersion(v: Version): Builder {
-        var selfMut = this
-        selfMut = Builder(selfMut.value).withVersion(v)
-        return selfMut
+        run {
+            val nextSelf = Builder(this.value).withVersion(v)
+            this.value = nextSelf.value
+        }
+        return this
     }
 
     /**
@@ -212,9 +218,9 @@ public open class Builder(
          * import io.github.kotlinmania.rustlang.core.time.Duration
          * import io.github.kotlinmania.rustlang.std.time.SystemTime
          *
-         * val ts = when (val tryResult = SystemTime.now().durationSince(SystemTime.UNIX_EPOCH)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+         * val ts = when (val tryResult = SystemTime.now().durationSince(SystemTime.UNIX_EPOCH)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
          * val randomBytes = rng()
-         * val uuid = Builder.fromUnixTimestampMillis(when (val tryResult = ts.asMillis().tryInto()) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }, randomBytes).intoUuid()
+         * val uuid = Builder.fromUnixTimestampMillis(when (val tryResult = ts.asMillis().tryInto()) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }, randomBytes).intoUuid()
          * check(Version.SortRand == uuid.getVersion())
          * check(Variant.RFC4122 == uuid.getVariant())
          * return Result.Ok(Unit)
@@ -245,13 +251,13 @@ public open class Builder(
          * import io.github.kotlinmania.rustlang.core.result.Result
          *
          * val bytes = listOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)
-         * val uuid = when (val tryResult = Builder.fromSlice(bytes)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }.intoUuid()
+         * val uuid = when (val tryResult = Builder.fromSlice(bytes)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.intoUuid()
          * check("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8" == uuid.hyphenated().toString())
          * return Result.Ok(Unit)
          * ```
          */
         public fun fromSlice(b: List<UByte>): Result<Builder, Error> {
-            return Result.Ok<Builder, Error>(Builder(when (val tryResult = Uuid.fromSlice(b)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Builder, Error>(tryResult.errValue()) }))
+            return Result.Ok<Builder, Error>(Builder(when (val tryResult = Uuid.fromSlice(b)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Builder, Error>(tryResult.errValue()) }))
         }
 
         /**
@@ -271,13 +277,13 @@ public open class Builder(
          * import io.github.kotlinmania.rustlang.core.result.Result
          *
          * val bytes = listOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)
-         * val uuid = when (val tryResult = Builder.fromSliceLe(bytes)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }.intoUuid()
+         * val uuid = when (val tryResult = Builder.fromSliceLe(bytes)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }.intoUuid()
          * check("a4a3a2a1-b2b1-c2c1-d1d2-d3d4d5d6d7d8" == uuid.hyphenated().toString())
          * return Result.Ok(Unit)
          * ```
          */
         public fun fromSliceLe(b: List<UByte>): Result<Builder, Error> {
-            return Result.Ok<Builder, Error>(Builder(when (val tryResult = Uuid.fromSliceLe(b)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err<Builder, Error>(tryResult.errValue()) }))
+            return Result.Ok<Builder, Error>(Builder(when (val tryResult = Uuid.fromSliceLe(b)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err<Builder, Error>(tryResult.errValue()) }))
         }
 
         /**
@@ -515,7 +521,7 @@ public fun Uuid.Companion.fromU64Pair(highBits: ULong, lowBits: ULong): Uuid = U
  * import io.github.kotlinmania.rustlang.core.result.Result
  *
  * val bytes = listOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)
- * val uuid = when (val tryResult = Uuid.fromSlice(bytes)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val uuid = when (val tryResult = Uuid.fromSlice(bytes)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check("a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8" == uuid.hyphenated().toString())
  * return Result.Ok(Unit)
  * ```
@@ -524,7 +530,7 @@ public fun Uuid.Companion.fromSlice(b: List<UByte>): Result<Uuid, Error> {
     if (b.size != 16) {
         return Result.Err<Uuid, Error>(Error(ErrorKind.ParseByteLength(len = b.size)))
     }
-    val bytes: Bytes = List(16) { 0 }
+    val bytes: Bytes = List(16) { 0u.toUByte() }
     bytes.copyFromSlice(b)
     return Result.Ok<Uuid, Error>(Uuid.fromBytes(bytes))
 }
@@ -546,7 +552,7 @@ public fun Uuid.Companion.fromSlice(b: List<UByte>): Result<Uuid, Error> {
  * import io.github.kotlinmania.rustlang.core.result.Result
  *
  * val bytes = listOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)
- * val uuid = when (val tryResult = Uuid.fromSliceLe(bytes)) { is Result.Ok -> tryResult.okValue(); is Result.Err -> return Result.Err(tryResult.errValue()) }
+ * val uuid = when (val tryResult = Uuid.fromSliceLe(bytes)) { is Result.Ok<*, *> -> tryResult.okValue(); is Result.Err<*, *> -> return Result.Err(tryResult.errValue()) }
  * check(uuid.hyphenated().toString() == "a4a3a2a1-b2b1-c2c1-d1d2-d3d4d5d6d7d8")
  * return Result.Ok(Unit)
  * ```
@@ -555,7 +561,7 @@ public fun Uuid.Companion.fromSliceLe(b: List<UByte>): Result<Uuid, Error> {
     if (b.size != 16) {
         return Result.Err<Uuid, Error>(Error(ErrorKind.ParseByteLength(len = b.size)))
     }
-    val bytes: Bytes = List(16) { 0 }
+    val bytes: Bytes = List(16) { 0u.toUByte() }
     bytes.copyFromSlice(b)
     return Result.Ok<Uuid, Error>(Uuid.fromBytesLe(bytes))
 }
@@ -591,7 +597,7 @@ public fun Uuid.Companion.fromBytes(bytes: Bytes): Uuid = Uuid(bytes)
  * check("a4a3a2a1-b2b1-c2c1-d1d2-d3d4d5d6d7d8" == uuid.hyphenated().toString())
  * ```
  */
-public fun Uuid.Companion.fromBytesLe(b: Bytes): Uuid = Uuid(listOf(b[3], b[2], b[1], b[0], b[5], b[4], b[7], b[6], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
+public fun Uuid.Companion.fromBytesLe(b: Bytes): Uuid = Uuid(ubyteArrayOf(b[3], b[2], b[1], b[0], b[5], b[4], b[7], b[6], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]))
 
 /**
  * Creates a reference to a UUID from a reference to the supplied bytes.
@@ -603,11 +609,13 @@ public fun Uuid.Companion.fromBytesLe(b: Bytes): Uuid = Uuid(listOf(b[3], b[2], 
  * ```kotlin
  * import io.github.kotlinmania.rustlang.std.ptr.eq
  *
- * val localStorageL3C0 = AddressableArrayLocal.fromIntArray(intArrayOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8))
- * var bytes by localStorageL3C0
- * val uuid = Uuid.fromBytesRef(bytes)
- * check(uuid.hyphenated().toString() == "a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")
- * check(eq((constPtrFromRustCast(uuid)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, (ConstPtr(localStorageL3C0.elementMutPtr(0).rawAddress)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
+ * withStackFrame { stackFrame ->
+ *     val localStorageL3C0 = (intArrayOf(0xa1, 0xa2, 0xa3, 0xa4, 0xb1, 0xb2, 0xc1, 0xc2, 0xd1, 0xd2, 0xd3, 0xd4, 0xd5, 0xd6, 0xd7, 0xd8)).let { initSlice -> stackFrame.allocSlice(PrimitiveLayouts.I32, initSlice.size) { initSlice[it] } }
+ *     var bytes = localStorageL3C0
+ *     val uuid = Uuid.fromBytesRef(bytes)
+ *     check(uuid.hyphenated().toString() == "a1a2a3a4-b1b2-c1c2-d1d2-d3d4d5d6d7d8")
+ *     check(eq((constPtrFromRustCast(uuid)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }, (ConstPtr(localStorageL3C0.rawAddress)).let { ptrSrc -> ConstPtr(ptrSrc.rawAddress, ptrSrc.rawMeta) }))
+ * }
  * ```
  */
 public fun Uuid.Companion.fromBytesRef(bytes: Bytes): Uuid = transmute(bytes)

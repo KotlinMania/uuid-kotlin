@@ -1,9 +1,10 @@
 // port-lint: source v4.rs
 package io.github.kotlinmania.uuid.v4
 
-import io.github.kotlinmania.uuid.U128
+import io.github.kotlinmania.rustlang.core.U128
 import io.github.kotlinmania.uuid.Uuid
 import io.github.kotlinmania.uuid.builder.fromU128
+import io.github.kotlinmania.uuid.u128
 
 /**
  * Creates a random UUID.
@@ -37,5 +38,5 @@ import io.github.kotlinmania.uuid.builder.fromU128
 public fun Uuid.Companion.newV4(): Uuid {
     // This is an optimized method for generating random UUIDs that just masks
     // out the bits for the version and variant and sets them both together
-    return Uuid.fromU128(U128() and U128(0xffffffffffff4fffuL, 0xbfffffffffffffffuL) or U128(0x4000uL, 0x8000000000000000uL))
+    return Uuid.fromU128(u128() and U128(0xffffffffffff4fffuL, 0xbfffffffffffffffuL) or U128(0x4000uL, 0x8000000000000000uL))
 }
